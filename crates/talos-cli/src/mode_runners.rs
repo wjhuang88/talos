@@ -44,7 +44,7 @@ use crate::model_lifecycle::{
     RebuildSessionParams, build_model_picker_data, provider_setup_target_model,
     rebuild_session_for_model,
 };
-use crate::provider_setup::{build_provider, parse_provider};
+use crate::provider_setup::parse_provider;
 use crate::registry::{
     TuiApprovalHandler, register_explicit_permission_aware_plugins, register_permission_aware_tools,
 };
@@ -137,6 +137,15 @@ pub(crate) use crate::mode_inline::run_inline_mode;
 pub(crate) use crate::mode_print::run_print_mode;
 
 pub(crate) async fn run_rpc_mode(cli: Cli) -> Result<()> {
+    let mut owner = crate::provider_setup::ProviderOwner::default();
+    let result = run_rpc_mode_owned(&mut owner, cli).await;
+    owner.finish(result).await
+}
+
+async fn run_rpc_mode_owned(
+    owner: &mut crate::provider_setup::ProviderOwner,
+    cli: Cli,
+) -> Result<()> {
     // I009-S5 begin
     let mut config = Config::load().context("failed to load configuration")?;
 
@@ -182,7 +191,7 @@ pub(crate) async fn run_rpc_mode(cli: Cli) -> Result<()> {
         talos_permission::PermissionEngine::with_workspace_root(workspace_root.clone());
     crate::mode_runtime::register_notebook(&mut registry, None, &workspace_root)?;
     let mut agent = Agent::with_security_and_hooks(
-        build_provider(&config, &api_key, cli.mock)?,
+        owner.build(&config, &api_key, cli.mock)?,
         registry,
         None,
         None,
@@ -441,7 +450,7 @@ pub(crate) async fn run_tui_mode(
         .attach_active_runtime(actor_join, scheduler_cancel, scheduler_join)
         .map_err(anyhow::Error::msg)?;
     transition_owner
-        .attach_active_mcp_runtime(initial_mcp_runtime)
+        .attach_active_resources(initial_mcp_runtime, built_runtime.provider_owner)
         .map_err(anyhow::Error::msg)?;
 
     let transition = Arc::new(Mutex::new(transition_owner));
@@ -655,14 +664,26 @@ pub(crate) async fn run_tui_mode(
         dashboard_activity.clone(),
     ));
 
-    let mut tui = if cli.plugin_packages.is_empty() && cli.session_languages.choices.is_empty() {
+    let tui = if cli.plugin_packages.is_empty() && cli.session_languages.choices.is_empty() {
         Tui::new()
     } else {
         Tui::with_highlight_provider(Box::new(crate::language_routing::SessionHighlighter(
             sq_tx_watch_tx.clone(),
         )))
     }
-    .context("failed to initialize TUI")?;
+    .context("failed to initialize TUI");
+    let mut tui = match tui {
+        Ok(tui) => tui,
+        Err(error) => {
+            transition
+                .lock()
+                .await
+                .shutdown()
+                .await
+                .map_err(anyhow::Error::msg)?;
+            return Err(error);
+        }
+    };
     if cli.plugin_packages.is_empty()
         && cli.session_languages.choices.is_empty()
         && !cli.session_languages.no_saved_languages
@@ -819,7 +840,12 @@ pub(crate) async fn run_tui_mode(
     let tui_result = tui.run().await;
     drop(tui);
     let notebook_result = notebook_worker.await;
-    let active_session = transition.lock().await.shutdown().await;
+    let active_session = transition
+        .lock()
+        .await
+        .shutdown()
+        .await
+        .map_err(anyhow::Error::msg)?;
     let cleanup_result = cleanup_empty_tui_session(&session_manager, &active_session);
     tui_result?;
     notebook_result.context("local notebook worker failed")?;

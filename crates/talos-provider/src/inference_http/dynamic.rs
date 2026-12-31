@@ -1,4 +1,5 @@
 //! Private, explicit dynamic bearer admission. No vendor source or host enrollment.
+pub(super) mod vertex;
 use std::{sync::Arc, time::Duration};
 
 use reqwest::{Client, Method, Request, Response, Url, header};
@@ -11,6 +12,8 @@ use crate::credential_lifecycle::{
 
 #[derive(Debug, thiserror::Error)]
 enum AdmissionError {
+    #[error("image disclosure expired")]
+    Disclosure,
     #[error("inference destination not authorized")]
     Destination,
     #[error("invalid sealed inference request")]
@@ -359,7 +362,27 @@ impl Sender {
         lease: LeaseRef,
         request: Request,
         deadline: Instant,
+        cancellation: Cancellation,
+    ) -> Result<Response> {
+        self.send_with_images(
+            resolver,
+            (authority, lease),
+            request,
+            deadline,
+            cancellation,
+            &Default::default(),
+        )
+        .await
+    }
+
+    async fn send_with_images(
+        &self,
+        resolver: &CredentialResolver,
+        (authority, lease): (&Authority, LeaseRef),
+        request: Request,
+        deadline: Instant,
         mut cancellation: Cancellation,
+        images: &crate::image_io::ImageDispatch,
     ) -> Result<Response> {
         let mut sealed = self.destination.seal(authority, request)?;
         let binding = authority.binding;
@@ -379,6 +402,9 @@ impl Sender {
             gate.wait().await;
             gate.wait().await;
         }
+        // The disclosure callback can block. Run outside B's lock, then resample
+        // the lease and deadline before handing any bytes to the client.
+        images.check().map_err(|_| AdmissionError::Disclosure)?;
         // Final admission: B resamples expiry and checks generation/revision while
         // holding its gate; the callback checks cancellation/deadline after sampling.
         // No lock survives this synchronous operation or spans HTTP I/O.

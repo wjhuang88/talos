@@ -31,7 +31,7 @@ use crate::mode_runtime::{
     set_request_budget_spec, set_todo_prompt_provider,
 };
 use crate::model_lifecycle::materialize_runtime_model_config;
-use crate::provider_setup::build_provider;
+use crate::provider_setup::ProviderOwner;
 use crate::registry::{
     TuiApprovalHandler, prepare_session_plugins, register_loaded_plugins,
     register_tui_permission_aware_tools,
@@ -70,6 +70,7 @@ pub(crate) struct TuiRuntimeBuilder {
 pub(crate) struct PreparedTuiRuntime {
     agent: Agent,
     pending_scheduler: PendingSchedulerActor,
+    provider_owner: ProviderOwner,
     mcp_runtime: McpSessionRuntime,
     runtime_config: Config,
     runtime_skills: RuntimeSkills,
@@ -97,6 +98,7 @@ impl PreparedTuiRuntime {
             handle,
             actor,
             pending_scheduler: self.pending_scheduler,
+            provider_owner: self.provider_owner,
             mcp_runtime: self.mcp_runtime,
             runtime_skills: self.runtime_skills,
             loaded_plugin_diagnostics: self.plugins.loaded,
@@ -108,6 +110,7 @@ pub(crate) struct BuiltTuiRuntime {
     pub handle: SessionHandle,
     pub actor: AppServerSession,
     pub pending_scheduler: PendingSchedulerActor,
+    pub provider_owner: ProviderOwner,
     pub mcp_runtime: McpSessionRuntime,
     pub runtime_skills: RuntimeSkills,
     pub loaded_plugin_diagnostics: Arc<[LoadedPluginDiagnostic]>,
@@ -203,7 +206,8 @@ impl TuiRuntimeBuilder {
             }
             Err(error) => return Err(anyhow!(error.to_string())),
         };
-        let provider = build_provider(&runtime_config, &api_key, self.mock)?;
+        let mut provider_owner = ProviderOwner::default();
+        let provider = provider_owner.build(&runtime_config, &api_key, self.mock)?;
 
         #[cfg(test)]
         let provider = self.provider_override.clone().unwrap_or(provider);
@@ -372,6 +376,7 @@ impl TuiRuntimeBuilder {
         )?);
 
         Ok(PreparedTuiRuntime {
+            provider_owner,
             agent,
             pending_scheduler,
             mcp_runtime,

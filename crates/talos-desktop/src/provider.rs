@@ -102,18 +102,31 @@ fn maybe_inject_provider(provider: Arc<dyn LanguageModel>) -> Arc<dyn LanguageMo
     provider
 }
 
-/// Builds the configured provider without creating an async runtime.
+#[cfg(test)]
 pub(crate) fn configured_provider(
     config: &Config,
+) -> Result<(Arc<dyn LanguageModel>, Option<String>), String> {
+    configured_provider_with_owner(config, &mut None)
+}
+
+pub(crate) type VertexOwner = Option<talos_provider::openai_responses::factory::VertexShutdown>;
+
+/// Keep the shutdown handle on the executor that owns this configured profile.
+pub(crate) fn configured_provider_with_owner(
+    config: &Config,
+    owner: &mut VertexOwner,
 ) -> Result<(Arc<dyn LanguageModel>, Option<String>), String> {
     let (config, resolution) = talos_config::variant::materialize_runtime_model_config(config);
     if config.provider.trim().is_empty() || config.model.trim().is_empty() {
         return Err("provider setup is incomplete; configure a provider and model first".into());
     }
     let api_key = config.api_key().map_err(|error| error.to_string())?;
-    let provider =
-        talos_provider::openai_responses::factory::build_configured_provider(&config, &api_key)
-            .map_err(|error| error.to_string())?;
+    let (provider, control) =
+        talos_provider::openai_responses::factory::build_configured_provider_with_shutdown(
+            &config, &api_key,
+        )
+        .map_err(|error| error.to_string())?;
+    *owner = control;
     Ok((maybe_inject_provider(provider), resolution.diagnostic))
 }
 

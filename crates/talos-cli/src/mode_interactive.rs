@@ -88,6 +88,7 @@ pub(crate) async fn run_interactive_mode(cli: Cli) -> Result<()> {
 
     let mut event_loop: Option<event_loop::EventLoop> = None;
     loop {
+        let mut owner = crate::provider_setup::ProviderOwner::default();
         let outcome: Result<Option<talos_session::Session>> = async {
             let runtime_lease = talos_session::SessionRuntimeLease::acquire(&session.file_path)
                 .context("cannot acquire interactive session runtime ownership")?;
@@ -147,7 +148,7 @@ pub(crate) async fn run_interactive_mode(cli: Cli) -> Result<()> {
             )
             .map_err(anyhow::Error::msg)?;
             let (terminal_approval, terminal_approval_rx) = terminal_approval_channel();
-            let provider = build_provider(&config, &api_key, cli.mock)?;
+            let provider = owner.build(&config, &api_key, cli.mock)?;
             let fallback = terminal_approval.clone();
             let auto_control = AutoPermissionControl::new(config.auto.enabled);
             let resolver: Arc<dyn talos_agent::permission_pipeline::ApprovalResolver> =
@@ -275,7 +276,7 @@ pub(crate) async fn run_interactive_mode(cli: Cli) -> Result<()> {
             }
         }
         .await;
-        match outcome.with_context(|| format!(
+        match owner.finish(outcome).await.with_context(|| format!(
             "interactive runtime for session {} at {} stopped; session data retained. Resume with talos --repl --session {}",
             session.id, session.file_path.display(), session.id,
         ))? {

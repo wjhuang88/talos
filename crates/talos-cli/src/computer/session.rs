@@ -238,19 +238,21 @@ pub(super) async fn run(command: ComputerCommand) -> Result<()> {
         pid,
         stop: stop.clone(),
     })));
+    let mut owner = crate::provider_setup::ProviderOwner::default();
     let result = tokio::select! {
         biased;
         ()=selected.revoked()=>Err(anyhow::anyhow!("The selected application or session changed.")),
         ()=stop.cancelled()=>Err(anyhow::anyhow!("Computer confirmation interrupted or expired")),
         _=tokio::signal::ctrl_c()=>Err(anyhow::anyhow!("Computer session interrupted")),
         result=async {
-            if let Some(config)=config { model_turn(host,terminal,stop.clone(), &config).await }
+            if let Some(config)=config { model_turn(&mut owner,host,terminal,stop.clone(), &config).await }
             else { manual(&host,&terminal,&stop).await }
         }=>result,
     };
     stop.cancel();
     let startup_error = selected.startup_error();
-    selected.shutdown().await?;
+    let cleanup = selected.shutdown().await;
+    owner.finish(cleanup.map_err(anyhow::Error::from)).await?;
     match startup_error {
         Some(message) => result.context(message),
         None => result,
@@ -379,6 +381,7 @@ async fn manual(
 }
 
 async fn model_turn(
+    owner: &mut crate::provider_setup::ProviderOwner,
     host: Arc<ComputerHost>,
     terminal: Arc<Mutex<Terminal>>,
     stop: CancellationToken,
@@ -387,7 +390,8 @@ async fn model_turn(
     let key = config
         .api_key()
         .map_err(|_| anyhow::anyhow!("configure a model first"))?;
-    let provider = crate::provider_setup::build_provider(config, &key, false)
+    let provider = owner
+        .build(config, &key, false)
         .map_err(|_| anyhow::anyhow!("configure a valid Computer model provider first"))?;
     let instruction = timeout(
         IDLE,

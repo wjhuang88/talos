@@ -18,7 +18,7 @@ use crate::mcp_runtime::McpSessionRuntime;
 use crate::mode_runtime::{
     apply_mcp_fixture_config, context_files_for_agent, request_preview_payload,
 };
-use crate::provider_setup::{build_provider, parse_provider};
+use crate::provider_setup::parse_provider;
 use crate::session_setup::{resolve_prompt, resolve_workspace_root};
 use crate::skill_runtime::{apply_runtime_skills, discover_runtime_skills};
 use crate::{Cli, build_hook_registry};
@@ -29,6 +29,16 @@ pub(crate) mod configured_registry;
 pub(crate) mod search_configuration;
 
 pub(crate) async fn run_print_mode(
+    cli: Cli,
+    computer: Option<Arc<talos_tools::computer_host::ManagedComputerTool>>,
+) -> Result<()> {
+    let mut owner = crate::provider_setup::ProviderOwner::default();
+    let result = run_print_mode_owned(&mut owner, cli, computer).await;
+    owner.finish(result).await
+}
+
+async fn run_print_mode_owned(
+    owner: &mut crate::provider_setup::ProviderOwner,
     cli: Cli,
     computer: Option<Arc<talos_tools::computer_host::ManagedComputerTool>>,
 ) -> Result<()> {
@@ -97,7 +107,7 @@ pub(crate) async fn run_print_mode(
                 .with_response("fixture tool call complete"),
         ) as Arc<dyn talos_core::provider::LanguageModel>
     } else {
-        build_provider(&config, &api_key, cli.mock)?
+        owner.build(&config, &api_key, cli.mock)?
     };
 
     let permission_engine =
@@ -228,9 +238,8 @@ pub(crate) async fn run_print_mode(
                         writeln!(stdout).context("failed to finish stdout line")?;
                         stdout.flush().context("failed to flush stdout")?;
                     }
-                    eprintln!("Error: {message}");
                     drop(plugins);
-                    std::process::exit(1);
+                    return Err(anyhow::Error::msg(message));
                 }
             },
             SessionEvent::SubmissionRejected {
@@ -245,9 +254,8 @@ pub(crate) async fn run_print_mode(
                     writeln!(stdout).context("failed to finish stdout line")?;
                     stdout.flush().context("failed to flush stdout")?;
                 }
-                eprintln!("Error: {message}");
                 drop(plugins);
-                std::process::exit(1);
+                return Err(anyhow::Error::msg(message));
             }
             _ => {}
         }

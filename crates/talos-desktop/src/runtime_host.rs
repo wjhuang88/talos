@@ -1061,9 +1061,10 @@ impl RuntimeHost {
         let session_root = workspace_root.join(".talos").join("desktop-sessions");
         let external_id = external_id.unwrap_or_else(|| workspace_external_id(&workspace_root));
         Self::start_with_evaluation_observed(
-            || {
+            |owner| {
                 let config = talos_config::Config::load().map_err(|error| error.to_string())?;
-                let (provider, diagnostic) = crate::provider::configured_provider(&config)?;
+                let (provider, diagnostic) =
+                    crate::provider::configured_provider_with_owner(&config, owner)?;
                 Ok((
                     provider,
                     config.resolve_model_limits().0,
@@ -1117,7 +1118,7 @@ impl RuntimeHost {
         evaluation_harness: Option<EvaluationHarness>,
     ) -> Result<Self, String> {
         Self::start_with_evaluation_observed(
-            provider,
+            move |_| provider(),
             workspace_root,
             durable_identity,
             evaluation_harness,
@@ -1128,7 +1129,10 @@ impl RuntimeHost {
     }
 
     fn start_with_evaluation_observed(
-        provider: impl FnOnce() -> Result<(Arc<dyn LanguageModel>, u32, bool, Option<String>), String>
+        provider: impl FnOnce(
+            &mut crate::provider::VertexOwner,
+        )
+            -> Result<(Arc<dyn LanguageModel>, u32, bool, Option<String>), String>
         + Send
         + 'static,
         workspace_root: impl Into<PathBuf>,
@@ -1157,6 +1161,8 @@ impl RuntimeHost {
                 let hook_slots = capture_slots.clone();
                 let terminal = match executor {
                     Ok(executor) => {
+                        let mut vertex_owner=None;
+                        let owner=&mut vertex_owner;
                         let terminal = executor.block_on(async move {
                             // Do not create an empty durable task on a declined review.
                             let batch = if choices.is_empty() {
@@ -1175,7 +1181,7 @@ impl RuntimeHost {
                                 }
                             };
                             let (provider, context_limit, auto_enabled, diagnostic) =
-                                match provider() {
+                                match provider(owner) {
                                     Ok(provider) => provider,
                                     Err(error) => {
                                         return RuntimeOutput::Error(error);
@@ -1387,6 +1393,13 @@ impl RuntimeHost {
                                 Err(error) => RuntimeOutput::Error(error.to_string()),
                             }
                         });
+                        let terminal=if let Some(control)=vertex_owner {
+                            let deadline=std::time::Instant::now()+std::time::Duration::from_secs(5);
+                            match executor.block_on(control.shutdown(deadline)){
+                                Ok(())=>terminal,
+                                Err(_)=>RuntimeOutput::Error("Vertex credential shutdown incomplete".into()),
+                            }
+                        }else{terminal};
                         finish_host_executor(executor, terminal, &capture_slots)
                     }
                     Err(error) => {
@@ -1966,7 +1979,52 @@ mod cancellation_tests;
 mod notebook_scenario;
 
 #[cfg(test)]
+#[path = "../../../tests/fixtures/i424_vertex_shutdown.rs"]
+mod vertex_fixture;
+
+#[cfg(test)]
 mod tests {
+    #[tokio::test]
+    async fn vertex_owner_closes_before_exit() {
+        if !super::vertex_fixture::isolated() {
+            return;
+        }
+        let config = super::vertex_fixture::config();
+        let workspace = TestWorkspace::new();
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        let mut host = RuntimeHost::start_with_evaluation_observed(
+            move |owner| {
+                let (model, diagnostic) =
+                    crate::provider::configured_provider_with_owner(&config, owner)?;
+                tx.send(model.clone())
+                    .map_err(|_| "observer gone".to_string())?;
+                Ok((model, 128_000, false, diagnostic))
+            },
+            workspace.0.clone(),
+            None,
+            None,
+            Vec::new(),
+            None,
+            None,
+        )
+        .expect("start");
+        let model = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+            let model = rx.await.expect("model");
+            host.try_send(RuntimeCommand::Shutdown).expect("stop");
+            loop {
+                match host.recv().await.expect("terminal receipt") {
+                    RuntimeOutput::Stopped => break,
+                    RuntimeOutput::Error(error) => panic!("shutdown failed: {error}"),
+                    _ => {}
+                }
+            }
+            model
+        })
+        .await
+        .expect("bounded host");
+        super::vertex_fixture::assert_closed(model).await;
+    }
+
     #[tokio::test]
     async fn startup_commands_stop_pending_work_and_preserve_submission_order() {
         for stop in [
@@ -2665,7 +2723,7 @@ mod tests {
                     DurableOpenMode::Create
                 };
                 let mut host = RuntimeHost::start_with_evaluation_observed(
-                    move || Ok((provider, 128_000, false, None)),
+                    move |_| Ok((provider, 128_000, false, None)),
                     workspace.0.clone(),
                     Some(DurableBinding {
                         computer: None,
@@ -2718,7 +2776,7 @@ mod tests {
         let provider = Arc::new(MockProvider::new().with_response("never consumed"));
         let configured = provider.clone();
         let mut host = RuntimeHost::start_with_evaluation_observed(
-            move || Ok((configured, 128_000, false, None)),
+            move |_| Ok((configured, 128_000, false, None)),
             workspace.0.clone(),
             Some(DurableBinding {
                 computer: None,

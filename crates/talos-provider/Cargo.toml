@@ -12,7 +12,7 @@ rust-version.workspace = true
 google-cloud-auth = { version = "=1.18.0", default-features = false, features = ["default-rustls-provider"] }
 async-trait = "0.1.92"
 futures-util = "0.3.34"
-reqwest = { version = "0.13.4", features = ["json", "stream"] }
+reqwest = { version = "0.13.4", features = ["form", "json", "stream"] }
 base64 = "0.23.1"
 bytes = "1"
 serde = { version = "1", features = ["derive"] }

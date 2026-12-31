@@ -209,6 +209,7 @@ pub(crate) struct VertexTokenSource {
     cache: std::sync::Arc<tokio::sync::Mutex<Option<CachedToken>>>,
     endpoint: String,
     metadata: bool,
+    stop: (tokio::sync::watch::Sender<bool>, Cancellation),
 }
 
 struct CachedToken {
@@ -311,14 +312,15 @@ impl VertexTokenSource {
 
     fn from_validated_credentials(credentials: Value) -> ProviderResult<Self> {
         Ok(Self {
-            client: reqwest::Client::builder()
-                .redirect(reqwest::redirect::Policy::none())
+            client: crate::inference_http::client_builder()
+                .no_proxy()
                 .build()
                 .map_err(|_| auth_error("Vertex auth client initialization failed"))?,
             credentials: std::sync::Arc::new(credentials),
             cache: std::sync::Arc::new(tokio::sync::Mutex::new(None)),
             endpoint: "https://oauth2.googleapis.com/token".into(),
             metadata: false,
+            stop: crate::credential_lifecycle::cancellation_pair(),
         })
     }
 
@@ -368,7 +370,27 @@ impl VertexTokenSource {
                 "http://169.254.169.254/computeMetadata/v1/instance/service-accounts/default/token"
                     .into(),
             metadata: true,
+            stop: crate::credential_lifecycle::cancellation_pair(),
         })
+    }
+
+    pub(crate) fn check_open(&self) -> ProviderResult<()> {
+        if self.stop.1.is_cancelled() {
+            return Err(auth_error("Vertex profile closed"));
+        }
+        Ok(())
+    }
+
+    pub(crate) async fn shutdown_metadata(
+        &self,
+        deadline: std::time::Instant,
+    ) -> ProviderResult<()> {
+        self.stop.0.send_replace(true);
+        let mut cache = tokio::time::timeout_at(deadline.into(), self.cache.lock())
+            .await
+            .map_err(|_| auth_error("Vertex shutdown incomplete"))?;
+        *cache = None;
+        Ok(())
     }
 
     /// Lock acquisition and refresh share the caller's deadline. No background refresh is spawned.
@@ -376,99 +398,202 @@ impl VertexTokenSource {
         if deadline <= std::time::Instant::now() {
             return Err(auth_error("Vertex credential acquisition timed out"));
         }
-        tokio::time::timeout_at(deadline.into(), self.refresh(deadline))
-            .await
-            .map_err(|_| auth_error("Vertex credential acquisition timed out"))?
+        let mut stop = self.stop.1.clone();
+        tokio::select! {
+            biased;
+            ()=stop.cancelled()=>Err(auth_error("Vertex profile closed")),
+            result=tokio::time::timeout_at(deadline.into(),self.refresh(deadline))=>result.map_err(|_|auth_error("Vertex credential acquisition timed out"))?,
+        }
     }
 
     async fn refresh(&self, deadline: std::time::Instant) -> ProviderResult<String> {
         use std::time::{Duration, Instant};
         let mut cached = self.cache.lock().await;
+        self.check_open()?;
         if let Some(token) = cached.as_ref().filter(|t| Instant::now() < t.refresh_at) {
             return Ok(token.token.clone());
         }
         let started = Instant::now();
-        let body = if self.metadata {
-            Value::Null
-        } else if self.credentials["type"] == "service_account" {
-            serde_json::json!({
-                "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
-                "assertion": service_account_assertion(&self.credentials).await?,
-            })
-        } else {
-            serde_json::json!({
-                "grant_type": "refresh_token",
-                "client_id": self.credentials["client_id"],
-                "client_secret": self.credentials["client_secret"],
-                "refresh_token": self.credentials["refresh_token"],
-            })
-        };
-        if std::time::Instant::now() >= deadline {
-            return Err(auth_error("Vertex credential acquisition timed out"));
+        let (token, lifetime) = exchange(
+            &self.client,
+            &self.credentials,
+            &self.endpoint,
+            self.metadata,
+            deadline,
+            Some(&self.stop.1),
+        )
+        .await?;
+        self.check_open()?;
+        *cached = Some(CachedToken {
+            token: token.clone(),
+            refresh_at: started + lifetime.saturating_sub(Duration::from_secs(60)),
+        });
+        Ok(token)
+    }
+
+    pub(crate) fn into_grant(self) -> Result<FileGrant, Self> {
+        if self.metadata {
+            return Err(self);
         }
-        let request = if self.metadata {
-            self.client
-                .get(&self.endpoint)
-                .header("Metadata-Flavor", "Google")
-        } else {
-            self.client.post(&self.endpoint).json(&body)
+        Ok(FileGrant {
+            client: self.client,
+            credentials: self.credentials,
+            endpoint: self.endpoint,
+        })
+    }
+}
+
+pub(crate) struct FileGrant {
+    client: reqwest::Client,
+    credentials: std::sync::Arc<Value>,
+    endpoint: String,
+}
+
+impl FileGrant {
+    pub(crate) fn endpoint(&self) -> &str {
+        &self.endpoint
+    }
+}
+
+use crate::credential_lifecycle::{
+    AcquiredCredential, Binding, Cancellation, CredentialError, CredentialMaterial,
+    CredentialResult, CredentialSource,
+};
+
+#[async_trait::async_trait]
+impl CredentialSource for FileGrant {
+    async fn acquire(
+        &self,
+        _: Binding,
+        mut cancellation: Cancellation,
+        deadline: tokio::time::Instant,
+    ) -> CredentialResult<AcquiredCredential> {
+        let handoff = cancellation.clone();
+        let (token, ttl) = tokio::select! {
+            biased;
+            () = cancellation.cancelled() => return Err(CredentialError::Cancelled),
+            () = tokio::time::sleep_until(deadline) => return Err(CredentialError::Deadline),
+            result = exchange(&self.client,&self.credentials,&self.endpoint,false,deadline.into_std(),Some(&handoff)) => result.map_err(|_| CredentialError::Acquisition)?,
         };
-        let mut response = request
-            .send()
-            .await
-            .map_err(|_| auth_error("Vertex token request failed"))?;
-        if self.metadata
-            && response
-                .headers()
-                .get("Metadata-Flavor")
-                .is_none_or(|value| value.as_bytes() != b"Google")
+        Ok(AcquiredCredential {
+            material: CredentialMaterial::new(token.as_bytes())?,
+            ttl: Some(ttl),
+            absolute_expiry: None,
+        })
+    }
+}
+
+// Signing and form encoding can finish in the same poll. Recheck at handoff
+// because the outer select cannot interrupt synchronous work.
+async fn send_exchange(
+    request: reqwest::RequestBuilder,
+    deadline: std::time::Instant,
+    cancellation: Option<&Cancellation>,
+) -> ProviderResult<reqwest::Response> {
+    if cancellation.is_some_and(Cancellation::is_cancelled) {
+        return Err(auth_error("Vertex credential acquisition cancelled"));
+    }
+    if std::time::Instant::now() >= deadline {
+        return Err(auth_error("Vertex credential acquisition timed out"));
+    }
+    request
+        .send()
+        .await
+        .map_err(|_| auth_error("Vertex token request failed"))
+}
+
+async fn exchange(
+    client: &reqwest::Client,
+    credentials: &Value,
+    endpoint: &str,
+    metadata: bool,
+    deadline: std::time::Instant,
+    cancellation: Option<&Cancellation>,
+) -> ProviderResult<(String, std::time::Duration)> {
+    use std::time::{Duration, Instant};
+    let started = Instant::now();
+    let body = if metadata {
+        Value::Null
+    } else if credentials["type"] == "service_account" {
+        serde_json::json!({
+            "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
+            "assertion": service_account_assertion(credentials).await?,
+        })
+    } else {
+        serde_json::json!({
+            "grant_type": "refresh_token",
+            "client_id": credentials["client_id"],
+            "client_secret": credentials["client_secret"],
+            "refresh_token": credentials["refresh_token"],
+        })
+    };
+    if std::time::Instant::now() >= deadline {
+        return Err(auth_error("Vertex credential acquisition timed out"));
+    }
+    let request = if metadata {
+        client.get(endpoint).header("Metadata-Flavor", "Google")
+    } else {
+        client.post(endpoint).form(&body)
+    };
+    let mut response = send_exchange(request, deadline, cancellation).await?;
+    if metadata {
+        let mut values = response.headers().get_all("Metadata-Flavor").iter();
+        if values.next().map(|v| v.as_bytes()) != Some(b"Google".as_slice())
+            || values.next().is_some()
         {
             return Err(auth_error("invalid Vertex metadata response origin"));
         }
-        if !response.status().is_success() {
-            return Err(auth_error("Vertex token request rejected"));
-        }
-        const MAX_RESPONSE: usize = 64 * 1024;
-        let mut bytes = Vec::new();
-        while let Some(chunk) = response
-            .chunk()
-            .await
-            .map_err(|_| auth_error("Vertex token response failed"))?
-        {
-            if chunk.len() > MAX_RESPONSE.saturating_sub(bytes.len()) {
-                return Err(auth_error("Vertex token response exceeds limit"));
-            }
-            bytes.extend_from_slice(&chunk);
-        }
-        let response: Value = serde_json::from_slice(&bytes)
-            .map_err(|_| auth_error("invalid Vertex token response"))?;
-        let token = response["access_token"]
-            .as_str()
-            .filter(|s| {
-                !s.is_empty()
-                    && !s.bytes().any(|b| b.is_ascii_whitespace())
-                    && reqwest::header::HeaderValue::from_str(s).is_ok()
-            })
-            .ok_or_else(|| auth_error("invalid Vertex access token"))?;
-        if response["token_type"]
-            .as_str()
-            .is_none_or(|s| !s.eq_ignore_ascii_case("Bearer"))
-        {
-            return Err(auth_error("invalid Vertex token type"));
-        }
-        let lifetime = response["expires_in"]
-            .as_u64()
-            .filter(|n| *n > 0 && *n <= 86400)
-            .ok_or_else(|| auth_error("invalid Vertex token lifetime"))?;
-        if started + Duration::from_secs(lifetime) <= Instant::now() {
-            return Err(auth_error("Vertex token expired during acquisition"));
-        }
-        *cached = Some(CachedToken {
-            token: token.into(),
-            refresh_at: started + Duration::from_secs(lifetime.saturating_sub(60)),
-        });
-        Ok(token.into())
     }
+    if !response.status().is_success() {
+        return Err(auth_error("Vertex token request rejected"));
+    }
+    const MAX_RESPONSE: usize = 64 * 1024;
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|_| auth_error("Vertex token response failed"))?
+    {
+        if chunk.len() > MAX_RESPONSE.saturating_sub(bytes.len()) {
+            return Err(auth_error("Vertex token response exceeds limit"));
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    // Named fields reject duplicate token, type and lifetime values.
+    #[derive(serde::Deserialize)]
+    struct TokenResponse {
+        access_token: String,
+        token_type: String,
+        expires_in: u64,
+    }
+    let response: TokenResponse =
+        serde_json::from_slice(&bytes).map_err(|_| auth_error("invalid Vertex token response"))?;
+    let token = response.access_token;
+    if token.is_empty()
+        || token.bytes().any(|b| b.is_ascii_whitespace())
+        || reqwest::header::HeaderValue::from_str(&token).is_err()
+    {
+        return Err(auth_error("invalid Vertex access token"));
+    }
+    if !response.token_type.eq_ignore_ascii_case("Bearer") {
+        return Err(auth_error("invalid Vertex token type"));
+    }
+    let lifetime = response.expires_in;
+    if !(1..=86400).contains(&lifetime) {
+        return Err(auth_error("invalid Vertex token lifetime"));
+    }
+    if started + Duration::from_secs(lifetime) <= Instant::now() {
+        return Err(auth_error("Vertex token expired during acquisition"));
+    }
+    Ok((token, Duration::from_secs(lifetime)))
+}
+
+#[cfg(test)]
+pub(crate) fn grant_fields(req: &mockito::Request) -> Vec<(String, String)> {
+    let body = std::str::from_utf8(req.body().expect("body")).expect("UTF-8 form");
+    let mut url = reqwest::Url::parse("https://fixture.invalid/").expect("fixture URL");
+    url.set_query(Some(body));
+    url.query_pairs().into_owned().collect()
 }
 
 #[cfg(test)]
@@ -481,6 +606,28 @@ mod refresh_tests {
     }
     fn deadline() -> Instant {
         Instant::now() + Duration::from_secs(5)
+    }
+
+    #[tokio::test]
+    async fn cancelled_or_expired_after_encoding_sends_no_exchange() {
+        let mut server = mockito::Server::new_async().await;
+        let never = server.mock("POST", "/").expect(0).create_async().await;
+        let client = source().client;
+        let encoded = || {
+            client
+                .post(server.url())
+                .form(&[("grant_type", "refresh_token")])
+        };
+        let (cancel, signal) = crate::credential_lifecycle::cancellation_pair();
+        let pending = send_exchange(encoded(), deadline(), Some(&signal));
+        cancel.send_replace(true);
+        assert!(pending.await.is_err());
+        assert!(
+            send_exchange(encoded(), Instant::now(), None)
+                .await
+                .is_err()
+        );
+        never.assert_async().await;
     }
 
     #[test]
@@ -608,6 +755,34 @@ mod refresh_tests {
     }
 
     #[tokio::test]
+    async fn metadata_rejects_ambiguous_flavor_without_caching() {
+        for second in ["Other", "Google"] {
+            let mut server = mockito::Server::new_async().await;
+            let mock = server
+                .mock("GET", "/")
+                .match_header("Metadata-Flavor", "Google")
+                .match_header("authorization", mockito::Matcher::Missing)
+                .with_header("Metadata-Flavor", "Google")
+                .with_header("Metadata-Flavor", second)
+                .with_body(
+                    r#"{"access_token":"fixture-secret","token_type":"Bearer","expires_in":3600}"#,
+                )
+                .expect(2)
+                .create_async()
+                .await;
+            let auth = VertexTokenSource::metadata()
+                .expect("metadata source")
+                .with_test_endpoint(server.url());
+            for _ in 0..2 {
+                let err = auth.token(deadline()).await.expect_err("duplicate flavor");
+                assert!(!err.to_string().contains("fixture-secret"));
+                assert!(auth.cache.lock().await.is_none());
+            }
+            mock.assert_async().await;
+        }
+    }
+
+    #[tokio::test]
     async fn metadata_redirect_cannot_relocate_request() {
         let mut server = mockito::Server::new_async().await;
         let mut target = mockito::Server::new_async().await;
@@ -628,6 +803,40 @@ mod refresh_tests {
     }
 
     #[tokio::test]
+    async fn authorized_user_exchanges_escaped_form_fields() {
+        let mut server = mockito::Server::new_async().await;
+        let mock = server
+            .mock("POST", "/")
+            .match_header("content-type", "application/x-www-form-urlencoded")
+            .match_request(|req| {
+                let mut fields = grant_fields(req);
+                fields.sort();
+                fields
+                    == [
+                        ("client_id".into(), "fixture-client".into()),
+                        ("client_secret".into(), "a+b &=/%".into()),
+                        ("grant_type".into(), "refresh_token".into()),
+                        ("refresh_token".into(), "refresh+token&x=1".into()),
+                    ]
+            })
+            .with_body(
+                r#"{"access_token":"fixture-token","token_type":"Bearer","expires_in":3600}"#,
+            )
+            .expect(1)
+            .create_async()
+            .await;
+        let mut auth = VertexTokenSource::from_bytes(
+            br#"{"type":"authorized_user","client_id":"fixture-client","client_secret":"a+b &=/%","refresh_token":"refresh+token&x=1"}"#,
+        ).expect("authorized user");
+        auth.endpoint = server.url();
+        assert_eq!(
+            auth.token(deadline()).await.expect("form exchange"),
+            "fixture-token"
+        );
+        mock.assert_async().await;
+    }
+
+    #[tokio::test]
     async fn service_account_exchanges_signed_assertion_and_caches_token() {
         use base64::Engine;
         let credentials = serde_json::json!({
@@ -635,37 +844,21 @@ mod refresh_tests {
             "private_key_id":"fixture-key", "project_id":"fixture-project",
             "private_key":include_str!("../tests/fixtures/gemini/test-only-service-account.pem"),
         });
-        let assertion = service_account_assertion(&credentials).await.expect("sign");
-        let parts: Vec<_> = assertion.split('.').collect();
-        assert_eq!(parts.len(), 3);
-        let decode = |s: &str| -> Value {
-            serde_json::from_slice(
-                &base64::engine::general_purpose::URL_SAFE_NO_PAD
-                    .decode(s)
-                    .expect("base64"),
-            )
-            .expect("json")
-        };
-        assert_eq!(decode(parts[0])["alg"], "RS256");
-        let claims = decode(parts[1]);
-        assert_eq!(claims["aud"], "https://oauth2.googleapis.com/token");
-        assert_eq!(
-            claims["exp"].as_u64().expect("expiry") - claims["iat"].as_u64().expect("issued"),
-            3600
-        );
-        assert_eq!(
-            base64::engine::general_purpose::URL_SAFE_NO_PAD
-                .decode(parts[2])
-                .expect("signature")
-                .len(),
-            256
-        );
+        let (tx, mut rx) = tokio::sync::mpsc::channel(1);
         let mut server = mockito::Server::new_async().await;
         let mock = server
             .mock("POST", "/")
-            .match_body(mockito::Matcher::PartialJson(
-                serde_json::json!({"grant_type":"urn:ietf:params:oauth:grant-type:jwt-bearer"}),
-            ))
+            .match_header("content-type", "application/x-www-form-urlencoded")
+            .match_request(move |req| {
+                let fields = grant_fields(req);
+                fields.len() == 2
+                    && fields.iter().any(|(k, v)| {
+                        k == "grant_type" && v == "urn:ietf:params:oauth:grant-type:jwt-bearer"
+                    })
+                    && fields
+                        .into_iter()
+                        .any(|(k, v)| k == "assertion" && tx.try_send(v).is_ok())
+            })
             .with_body(
                 r#"{"access_token":"fixture-token","token_type":"Bearer","expires_in":3600}"#,
             )
@@ -684,6 +877,36 @@ mod refresh_tests {
             "fixture-token"
         );
         mock.assert_async().await;
+        let assertion = rx.try_recv().expect("captured assertion");
+        let parts: Vec<_> = assertion.split('.').collect();
+        assert_eq!(parts.len(), 3);
+        let decode = |s: &str| -> Value {
+            serde_json::from_slice(
+                &base64::engine::general_purpose::URL_SAFE_NO_PAD
+                    .decode(s)
+                    .expect("base64"),
+            )
+            .expect("json")
+        };
+        assert_eq!(decode(parts[0])["alg"], "RS256");
+        let claims = decode(parts[1]);
+        assert_eq!(claims["iss"], "fixture@example.invalid");
+        assert_eq!(
+            claims["scope"],
+            "https://www.googleapis.com/auth/cloud-platform"
+        );
+        assert_eq!(claims["aud"], "https://oauth2.googleapis.com/token");
+        assert_eq!(
+            claims["exp"].as_u64().expect("expiry") - claims["iat"].as_u64().expect("issued"),
+            3600
+        );
+        assert_eq!(
+            base64::engine::general_purpose::URL_SAFE_NO_PAD
+                .decode(parts[2])
+                .expect("signature")
+                .len(),
+            256
+        );
         let mut invalid = credentials;
         invalid["private_key"] = "fixture-invalid-private-key".into();
         let error = service_account_assertion(&invalid)
@@ -810,6 +1033,9 @@ mod refresh_tests {
                 .to_owned(),
             r#"{"access_token":"fixture-secret","token_type":"Bearer","expires_in":86401}"#
                 .to_owned(),
+            r#"{"access_token":"old","access_token":"fixture-secret","token_type":"Bearer","expires_in":3600}"#.into(),
+            r#"{"access_token":"fixture-secret","token_type":"Other","token_type":"Bearer","expires_in":3600}"#.into(),
+            r#"{"access_token":"fixture-secret","token_type":"Bearer","expires_in":0,"expires_in":3600}"#.into(),
             "x".repeat(64 * 1024 + 1),
             "not JSON fixture-secret".into(),
         ] {

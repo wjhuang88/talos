@@ -70,18 +70,27 @@ fn lazy_factory_adc_completes_real_agent_round_for_user_and_service_account() {
         let service_account = mode.ends_with("service-account");
         let token = token_server
             .mock("POST", "/")
+            .match_header("content-type", "application/x-www-form-urlencoded")
             .match_request(move |request| {
-                let value: serde_json::Value =
-                    serde_json::from_slice(request.body().expect("body")).expect("JSON");
+                let fields = crate::gemini_auth::grant_fields(request);
+                let value = |name: &str| {
+                    fields
+                        .iter()
+                        .find(|(k, _)| k == name)
+                        .map(|(_, v)| v.as_str())
+                };
                 let valid = if service_account {
-                    value["grant_type"] == "urn:ietf:params:oauth:grant-type:jwt-bearer"
-                        && value["assertion"]
-                            .as_str()
+                    fields.len() == 2
+                        && value("grant_type")
+                            == Some("urn:ietf:params:oauth:grant-type:jwt-bearer")
+                        && value("assertion")
                             .is_some_and(|assertion| assertion.split('.').count() == 3)
                 } else {
-                    value["grant_type"] == "refresh_token"
-                        && value["client_id"] == "fixture-client"
-                        && value["refresh_token"] == "fixture-refresh"
+                    fields.len() == 4
+                        && value("grant_type") == Some("refresh_token")
+                        && value("client_id") == Some("fixture-client")
+                        && value("client_secret") == Some("fixture-client-secret")
+                        && value("refresh_token") == Some("fixture-refresh")
                 };
                 if valid {
                     // Subsequent tool-turn dispatch must reuse initialized credentials/cache.
@@ -201,8 +210,31 @@ async fn positive_factory_child() {
     let key = config.api_key().expect("keyless Vertex host admission");
     assert!(key.is_empty());
     assert!(!path.exists());
-    let provider = crate::openai_responses::factory::build_configured_provider(&config, &key)
-        .expect("lazy factory with absent ADC");
+    use crate::openai_responses::factory::build_configured_provider_with_shutdown;
+    let (closed, control) =
+        build_configured_provider_with_shutdown(&config, &key).expect("independent profile");
+    let end = || std::time::Instant::now() + std::time::Duration::from_secs(3);
+    let control = control.expect("Vertex control");
+    control.shutdown(end()).await.expect("before discovery");
+    let check_closed = |model: std::sync::Arc<dyn talos_core::provider::LanguageModel>| async move {
+        assert!(
+            matches!(model.stream(&[talos_core::message::Message::User{content:"closed".into()}]).await,
+            Err(ProviderError::AuthenticationFailed(message)) if message=="Vertex profile closed")
+        );
+    };
+    check_closed(closed).await;
+    let (provider, control) = if mode.ends_with("service-account") {
+        (
+            crate::openai_responses::factory::build_configured_provider(&config, &key)
+                .expect("legacy factory"),
+            None,
+        )
+    } else {
+        let (model, handle) =
+            build_configured_provider_with_shutdown(&config, &key).expect("lazy factory");
+        (model, Some(handle.expect("Vertex shutdown")))
+    };
+    let borrower = provider.clone();
     let credentials = if mode.ends_with("service-account") {
         json!({"type":"service_account","client_email":"fixture@example.invalid","private_key_id":"fixture-key","project_id":"fixture-project","private_key":include_str!("../tests/fixtures/gemini/test-only-service-account.pem")})
     } else {
@@ -236,6 +268,11 @@ async fn positive_factory_child() {
     .expect("bounded Agent round")
     .expect("factory Agent round");
     assert_eq!(answer, "factory ok");
+    if let Some(control) = control {
+        control.shutdown(end()).await.expect("close warmed profile");
+        control.shutdown(end()).await.expect("idempotent close");
+        check_closed(borrower).await;
+    }
     assert!(history.iter().any(|message| matches!(message, talos_core::message::Message::Tool { result } if !result.is_error && result.content.contains("LAZY_FACTORY_READ_OK"))));
     assert!(!format!("{history:?}").contains("factory-private-signature"));
     let durable = serde_json::to_string(&history).expect("history");

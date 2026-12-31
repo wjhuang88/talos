@@ -22,7 +22,7 @@ use crate::mode_runtime::{
     apply_mcp_fixture_config, request_preview_payload, session_metadata_for_model,
     set_todo_prompt_provider,
 };
-use crate::provider_setup::{build_provider, parse_provider};
+use crate::provider_setup::parse_provider;
 use crate::session_setup::{
     ResumeSelection, canonical_workspace_root, resolve_session_for_workspace,
     resolve_workspace_root, workspace_display_name,
@@ -31,6 +31,16 @@ use crate::skill_runtime::{RuntimeSkills, apply_runtime_skills, discover_runtime
 use crate::{Cli, build_hook_registry};
 
 pub(crate) async fn run_inline_mode(
+    cli: Cli,
+    computer: Option<Arc<talos_tools::computer_host::ManagedComputerTool>>,
+) -> Result<()> {
+    let mut owner = crate::provider_setup::ProviderOwner::default();
+    let result = run_inline_mode_owned(&mut owner, cli, computer).await;
+    owner.finish(result).await
+}
+
+async fn run_inline_mode_owned(
+    owner: &mut crate::provider_setup::ProviderOwner,
     cli: Cli,
     computer: Option<Arc<talos_tools::computer_host::ManagedComputerTool>>,
 ) -> Result<()> {
@@ -62,7 +72,7 @@ pub(crate) async fn run_inline_mode(
 
     let workspace_root = resolve_workspace_root(&cli)?;
     let hooks = build_hook_registry(true);
-    let provider = build_provider(&config, &api_key, cli.mock)?;
+    let provider = owner.build(&config, &api_key, cli.mock)?;
     apply_mcp_fixture_config(&mut config, &cli);
     let mcp_runtime = McpSessionRuntime::start(&config.mcp, hooks.clone()).await?;
     mcp_runtime.report_startup_failures();

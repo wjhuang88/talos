@@ -245,12 +245,35 @@ For Vertex, set `GOOGLE_APPLICATION_CREDENTIALS` to a local `service_account` or
 JSON file. Without that variable, discovery uses `$HOME/.config/gcloud/application_default_credentials.json`
 on Unix or `%APPDATA%/gcloud/application_default_credentials.json` on Windows. An invalid explicit
 file fails; it does not fall through to another account. File discovery is delayed until the first
-request. Token acquisition/refresh and cache locking share the request deadline; cancelling the
-request cancels its token exchange. The local synchronous service-account signer cannot be
+request. Clones share a file-backed resolver. Each caller waits under its own deadline.
+Only departure of the last waiter cancels a pending shared refresh. The local synchronous service-account signer cannot be
 preempted; its input bounds and integration limits are recorded in ADR-094.
 
+For both file types, Talos sends a form-encoded POST to the fixed Google OAuth token endpoint.
+A service account exchanges a signed JWT assertion. An authorized user exchanges a refresh token.
+The credential file remains JSON. File OAuth exchange and Vertex inference bypass environment
+proxies and require direct connectivity. A changed Vertex URL is rejected before token acquisition.
+A buffered file-backed request may recover once from a 401 with a single explicit
+`Bearer error="invalid_token"` challenge if retry credit remains. Other 401 responses
+and all 403 responses are terminal. No recovery occurs after streaming starts.
+Gemini requests with ephemeral tool images get a single dispatch, even on authentication
+failure, rate limiting or transport failure. This applies to AI Studio and Vertex.
+
+Hosts that own a configured model can use
+`openai_responses::factory::build_configured_provider_with_shutdown` to receive the
+model and an optional `VertexShutdown` handle. Keep the handle with the owner. Call
+`shutdown(deadline).await` before tearing down its executor. All clones stop admitting
+new requests. On timeout, keep the executor alive and retry shutdown with a new
+absolute deadline. Already delivered streams are outside this operation. Dropping the
+handle alone does not close the model. The original factory remains available.
+
+CLI and Desktop keep this handle for the configured Vertex profile. They allow five
+seconds for credential shutdown. A TUI replacement cannot report success after an
+incomplete shutdown. Desktop reports a shutdown error if credential cleanup fails. SDK callers retain ownership of injected models.
+
 Metadata authentication is disabled by default. `allow_metadata = true` permits the fixed metadata
-service only when no local ADC file exists. Environment metadata-host overrides, external-account
+service only when no local ADC file exists. The response must carry exactly one
+`Metadata-Flavor: Google` header. Environment metadata-host overrides, external-account
 executables, impersonation and arbitrary token destinations are not supported. Talos does not run
 `gcloud` or perform an interactive login. ADC is never used for AI Studio or a replacement gateway.
 Do not set a custom provider/model `base_url` for Vertex; it is rejected before credential discovery.

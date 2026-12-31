@@ -48,15 +48,18 @@ async fn run(vertex: bool) {
     let mut token_server = mockito::Server::new_async().await;
     let token = token_server
         .mock("POST", "/")
-        .match_body(mockito::Matcher::PartialJson(
-            json!({"grant_type":"refresh_token","client_id":"fixture-client"}),
-        ))
+        .match_header("content-type", "application/x-www-form-urlencoded")
+        .match_body(mockito::Matcher::AllOf(vec![
+            mockito::Matcher::UrlEncoded("grant_type".into(), "refresh_token".into()),
+            mockito::Matcher::UrlEncoded("client_id".into(), "fixture-client".into()),
+        ]))
         .with_body(r#"{"access_token":"fixture-access","token_type":"Bearer","expires_in":3600}"#)
         .expect(if vertex { 1 } else { 0 })
         .create_async()
         .await;
-    let mut transport =
-        GeminiTransport::ai_studio("model", "fixture-api-key", true).expect("transport");
+    let mut transport = GeminiTransport::ai_studio("model", "fixture-api-key", true)
+        .expect("transport")
+        .with_test_endpoint(server.url());
     if vertex {
         let path = workspace.join("adc.json");
         std::fs::write(
@@ -79,7 +82,6 @@ async fn run(vertex: bool) {
         .with_test_endpoint(token_server.url());
         transport = transport.with_test_vertex_source(source);
     }
-    let transport = transport.with_test_endpoint(server.url());
     let call_part = json!({"functionCall":{"name":"read","args":{"path":"fixture.txt"}},"thoughtSignature":"fixture-private-signature"});
     let first_wire = format!(
         "data: {}\n\n",

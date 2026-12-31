@@ -584,3 +584,122 @@ async fn lease_changes_after_attachment_are_rejected_at_final_admission() {
         }
     }
 }
+
+#[tokio::test]
+async fn vertex_late_401_preserves_already_rotated_file_lease() {
+    use crate::{gemini_auth::VertexTokenSource, gemini_transport::GeminiTransport};
+    let (listener, url) = listener().await;
+    let mut tokens = mockito::Server::new_async().await;
+    let first = tokens
+        .mock("POST", "/")
+        .with_body(r#"{"access_token":"one","token_type":"Bearer","expires_in":3600}"#)
+        .expect(1)
+        .create_async()
+        .await;
+    let second = tokens
+        .mock("POST", "/")
+        .with_body(r#"{"access_token":"two","token_type":"Bearer","expires_in":3600}"#)
+        .expect(1)
+        .create_async()
+        .await;
+    let source=VertexTokenSource::from_bytes(br#"{"type":"authorized_user","client_id":"client","client_secret":"secret","refresh_token":"refresh"}"#).expect("fixture").with_test_endpoint(tokens.url());
+    let transport = GeminiTransport::ai_studio("fixture", "key", true)
+        .expect("fixture")
+        .with_test_endpoint(url.to_string())
+        .with_test_vertex_source(source);
+    let body = serde_json::from_str(PAYLOAD).expect("JSON");
+    let end = deadline().into_std();
+    let images = Default::default();
+    let attempt = || transport.attempt(&body, end, true, &images);
+    let operation = async {
+        let recover = async {
+            assert!(attempt().await.expect("401").is_none());
+            assert_eq!(
+                attempt().await.expect("retry").expect("response").status(),
+                200
+            );
+        };
+        let other = async {
+            assert!(attempt().await.expect("401").is_none());
+            assert_eq!(
+                attempt().await.expect("retry").expect("response").status(),
+                200
+            );
+        };
+        tokio::join!(recover, other);
+    };
+    let wire = async {
+        let mut delayed = accept(&listener, "Bearer one").await;
+        let mut fast = accept(&listener, "Bearer one").await;
+        let challenge=b"HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Bearer error=\"invalid_token\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        let ok = b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        reply(&mut fast, challenge).await;
+        reply(&mut accept(&listener, "Bearer two").await, ok).await;
+        reply(&mut delayed, challenge).await;
+        reply(&mut accept(&listener, "Bearer two").await, ok).await;
+    };
+    tokio::time::timeout_at(end.into(), async {
+        tokio::join!(operation, wire);
+    })
+    .await
+    .expect("bounded rotation");
+    first.assert_async().await;
+    second.assert_async().await;
+}
+
+#[tokio::test]
+async fn vertex_image_revoked_after_bearer_attachment_never_reaches_wire() {
+    struct Grant(std::sync::atomic::AtomicBool);
+    #[async_trait::async_trait]
+    impl talos_core::provider::ImageDisclosure for Grant {
+        fn live(&self) -> bool {
+            self.0.load(Ordering::Acquire)
+        }
+        async fn withdrawn(&self) {
+            std::future::pending::<()>().await
+        }
+    }
+    let grant = Arc::new(Grant(true.into()));
+    let image = talos_core::provider::EphemeralImage::png(
+        b"\x89PNG\r\n\x1a\nfixture".to_vec(),
+        std::time::Instant::now() + Duration::from_secs(30),
+    )
+    .expect("image")
+    .restrict(grant.clone());
+    let mut body = serde_json::json!({"contents":[]});
+    let images = crate::image_io::append_gemini_ephemeral_images(&mut body, vec![image])
+        .expect("image dispatch");
+    let mut server = mockito::Server::new_async().await;
+    let never = server
+        .mock("POST", mockito::Matcher::Any)
+        .expect(0)
+        .create_async()
+        .await;
+    let fixture = Fixture::new();
+    let lease = fixture.lease().await;
+    let mut sender =
+        Sender::new(Destination::fixture(fixture.binding, endpoint(&server)).expect("destination"))
+            .expect("client");
+    sender.before_admission = Some(tokio::sync::Barrier::new(2));
+    let gate = sender.before_admission.as_ref().expect("gate");
+    let (_guard, signal) = cancellation_pair();
+    let bound = authority(fixture.binding);
+    let send = sender.send_with_images(
+        &fixture.resolver,
+        (&bound, lease),
+        request(endpoint(&server)),
+        deadline(),
+        signal,
+        &images,
+    );
+    let revoke = async {
+        gate.wait().await;
+        grant.0.store(false, Ordering::Release);
+        gate.wait().await;
+    };
+    let (result, ()) = tokio::time::timeout_at(deadline(), async { tokio::join!(send, revoke) })
+        .await
+        .expect("bounded handoff");
+    assert!(matches!(result, Err(AdmissionError::Disclosure)));
+    never.assert_async().await;
+}
