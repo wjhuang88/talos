@@ -1,4 +1,4 @@
-[I445](I445-unix-computer-actions.md#host-verification) · [COMPUTER-009](../backlog/active/COMPUTER-009-unix-actions.md) / [#1629](https://github.com/wjhuang88/talos/issues/1629) · Review / Claimed. Select a trusted local package for Linux and macOS semantic actions.
+[I445](I445-unix-computer-actions.md#verified-merge) · [COMPUTER-009](../backlog/active/COMPUTER-009-unix-actions.md) / [#1629](https://github.com/wjhuang88/talos/issues/1629) · Complete / Closed. Linux and macOS semantic actions in [PR #1631](https://github.com/wjhuang88/talos/pull/1631) at `ed610f78e`.
 
 [I436](I436-computer-actions.md) · [COMPUTER-008 A–D](../backlog/active/COMPUTER-008-task-observation.md#child-stories-for-i436) / [#1583](https://github.com/wjhuang88/talos/issues/1583) · Complete / Closed. [PR #1608](https://github.com/wjhuang88/talos/pull/1608) at `f70cf124e`. Windows x64 tasks verified in TUI and SDK chat.
 
