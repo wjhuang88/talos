@@ -1,6 +1,6 @@
 # I449 Standalone automation traces and failure evidence
 
-> Document status: Review
+> Document status: Complete
 > Published plan date: 2026-12-31
 > Baseline: 58d7e2a92a00d80c89a0b8bf60e5567c7eb92391
 > Planned objective: Let a Rust host keep failure evidence before changing the scene.
@@ -10,7 +10,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | OBS-003 / I449, standalone Rust automation tracing, failure collection, bounded retention and local recovery |
@@ -18,7 +18,7 @@
 | Source Issue | #1632 |
 | Governance Claim PR | #1647 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Sole maintainer delegated unattended delivery. [Claim #1647](https://github.com/wjhuang88/talos/pull/1647) is effective. Require independent reviews, CI and a separate decision for #1649. |
+| Authorization Evidence | Sole maintainer delegated unattended delivery. [Independent technical, API and security reviews](https://github.com/wjhuang88/talos/pull/1649#issuecomment-8256908306), [CI](https://github.com/wjhuang88/talos/actions/runs/52982806800) and [separate merge decision](https://github.com/wjhuang88/talos/pull/1649#issuecomment-8258581018) for #1649. |
 | Implementation PR | #1649 |
 | Last Updated | 2026-12-31 |
 | Handoff / Release Condition | Verify all three external acceptance cases on main, review data boundaries and record the delivery SHA. |
@@ -215,10 +215,9 @@ a seven-second external watchdog.
 
 ### E · Integration
 
-Resume at independent technical/API and security review of the full
-candidate. Verify CI on that commit and authorize the merge separately.
-Repeat the offline Rust acceptance on the verified mainline tree with
-a fresh build directory. Keep #1632 open until owner-first closeout.
+The [verified merge](#verified-merge) records the independent reviews,
+CI, separate authorization and offline mainline acceptance. The first
+candidate and subsequent target change are recorded below.
 
 ### Integration on the refreshed target
 
@@ -239,4 +238,66 @@ Computer decision as ADR-178 on main at
 `82d890bccde5174751d954458ae2156f89539629`. Use ADR-179 for the recorder.
 The integration update preserves both owner chains. The only change
 to the recorder source is the decision reference in a module comment.
-Recheck the revised candidate, independent reviews and CI before merge.
+The revised candidate received fresh independent reviews and CI.
+
+## Verified merge
+
+Completion Commit: 20c1d8b6e6edb8dcc9ad648f4dc47284ee05c7fd
+
+[PR #1649](https://github.com/wjhuang88/talos/pull/1649) merged `873399c4499c56b37d998f6ae38725c28fb0cf8c` into
+`82d890bccde5174751d954458ae2156f89539629`. Both parents and the file tree
+`544bd889b503ada0526ae63a3de78930efd57d74` matched the reviewed test merge.
+The effective claim from #1647 remained in force.
+[PR checks](https://github.com/wjhuang88/talos/actions/runs/52982806800) and
+[mainline checks](https://github.com/wjhuang88/talos/actions/runs/52993186575) were verified separately.
+
+All 22 selected PR jobs passed on the first attempt.
+The [Windows workspace](https://github.com/wjhuang88/talos/actions/runs/52982806800/job/164047182580)
+ran all 28 portable trace tests. The
+[macOS workspace](https://github.com/wjhuang88/talos/actions/runs/52982806800/job/164047182048)
+ran all 30, including two Unix-only tests. All six external SDK
+configurations exercised the three automation scenarios on macOS.
+The [independent reviews](https://github.com/wjhuang88/talos/pull/1649#issuecomment-8256908306)
+covered the revised head and its baseline. The
+[delegated decision](https://github.com/wjhuang88/talos/pull/1649#issuecomment-8258581018)
+was recorded separately.
+
+On the refreshed target the first serial workspace run stopped in two
+existing Agent tests. The large receipt query returned no result
+(checkpoint_history.rs, line 1729). The output-page permission
+recheck hit its 15-second deadline (command_output.rs, line 962).
+System I/O pressure was high. The cause is unconfirmed. The same
+test executable passed both checks in three consecutive isolated runs.
+Both passed in the next 863-test Agent run. That preflight later
+reported `Unavailable` once in the Runtime case for clean success and
+retention after a retry. The log did not identify the failing I/O
+operation. Its cause remains unknown. On the same filesystem the
+unchanged Runtime test executable passed 20 isolated repetitions
+and all 29 trace tests. A separate Rust consumer ran 100 more cycles of
+creation, cleanup, retry, recovery and expiry. All 1,500 timed
+operations passed. The longest took 520 ms. No assertion or
+deadline changed.
+
+All 165 Runtime tests passed in isolation and in the unchanged
+`RUST_TEST_THREADS=1 ./scripts/release_preflight.sh` run. The full run
+reported 6,702 passes and zero failures. The existing Git child fixture
+ran through its isolated parent. The six external SDK configurations,
+the SQLite consumer and both governance checks passed. Two pre-existing
+Search claim warnings remain. The [integration record](https://github.com/wjhuang88/talos/pull/1649#issuecomment-8256942277)
+identifies the verified tree and patch.
+
+The six selected mainline jobs passed. In a clean Linux x86_64
+checkout of this merge, I used Rust 1.99.0 with a new, separate
+Cargo target directory and a private network. The locked offline
+`--automation-trace` command from section D exercised all three
+cases. The default independent SDK consumer repeated them and
+passed its existing checks. The Core schema test and all 29 Runtime
+trace tests passed. Their names matched the Linux candidate.
+The checkout stayed clean.
+
+Recovery reads only committed state and never starts a business
+action. The host retains authority over capture, retries, cleanup
+and private storage. A blocked collector can outlive the bounded wait.
+Forced termination requires process isolation. No release, browser
+implementation or changes to permission defaults. Synchronize #1632
+after this closeout reaches main.
