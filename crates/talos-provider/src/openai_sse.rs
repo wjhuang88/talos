@@ -1,6 +1,8 @@
 //! OpenAI Chat Completions SSE stream parsing.
 
+mod tool_arguments;
 use std::{collections::BTreeMap, time::Duration};
+use talos_core::message::{ToolStreamFailure, ToolStreamFinish};
 
 use futures_util::StreamExt;
 use serde::Deserialize;
@@ -196,6 +198,7 @@ struct OpenAIDeltaFunction {
 
 #[derive(Default)]
 struct PendingToolCall {
+    fragments: usize,
     id: String,
     name: String,
     arguments: String,
@@ -239,18 +242,6 @@ impl PendingToolCalls {
         }
         Ok(starts)
     }
-
-    async fn emit(self, tx: &InvocationSender) -> Result<bool, ()> {
-        let mut emitted = false;
-        for (index, call) in self.calls {
-            if !call.name.is_empty() {
-                let id = finalized_tool_call_id(&call.id, index);
-                tx.native_call(id, call.name, &call.arguments).await?;
-                emitted = true;
-            }
-        }
-        Ok(emitted)
-    }
 }
 
 impl PendingToolCall {
@@ -275,6 +266,7 @@ impl PendingToolCall {
             }
         }
         if let Some(args) = function.arguments {
+            self.fragments += 1;
             self.arguments.push_str(&args);
         }
         Ok(started)
@@ -350,6 +342,9 @@ pub(crate) async fn parse_sse_stream_with_integrity(
         match wait_result {
             Ok(next) => next,
             Err(_) => {
+                pending
+                    .report(&tx, ToolStreamFailure::Transport, None)
+                    .await;
                 let message = if saw_first_packet {
                     format!(
                         "stream-idle timeout: provider stopped sending data for {}s",
@@ -371,6 +366,7 @@ pub(crate) async fn parse_sse_stream_with_integrity(
             Ok(bytes) => match utf8_decoder.push(&bytes) {
                 Ok(s) => s,
                 Err(_) => {
+                    pending.report(&tx, ToolStreamFailure::Unknown, None).await;
                     let _ = tx
                         .send(AgentEvent::Error {
                             message: "provider stream decode error: invalid UTF-8 byte stream"
@@ -381,6 +377,9 @@ pub(crate) async fn parse_sse_stream_with_integrity(
                 }
             },
             Err(_) => {
+                pending
+                    .report(&tx, ToolStreamFailure::Transport, None)
+                    .await;
                 let _ = tx
                     .send(AgentEvent::Error {
                         message: "provider stream transport read error".into(),
@@ -438,7 +437,7 @@ pub(crate) async fn parse_sse_stream_with_integrity(
                     }
                 }
                 // Some gateways send only `[DONE]`, without a finish_reason.
-                let Ok(has_native_tool_calls) = pending.emit(&tx).await else {
+                let Ok(has_native_tool_calls) = pending.emit(&tx, protocol, None).await else {
                     return;
                 };
                 if !reasoning_text.is_empty() {
@@ -470,6 +469,7 @@ pub(crate) async fn parse_sse_stream_with_integrity(
             }
 
             if let Some(message) = extract_openai_stream_error(&data) {
+                pending.report(&tx, ToolStreamFailure::Unknown, None).await;
                 let _ = tx.send(AgentEvent::Error { message }).await;
                 return;
             }
@@ -484,6 +484,7 @@ pub(crate) async fn parse_sse_stream_with_integrity(
             let chunk: OpenAIStreamChunk = match serde_json::from_str(raw) {
                 Ok(c) if lines.next().is_none() => c,
                 _ => {
+                    pending.report(&tx, ToolStreamFailure::Unknown, None).await;
                     let _ = tx
                         .send(AgentEvent::Error {
                             message: "invalid provider stream frame".into(),
@@ -536,6 +537,8 @@ pub(crate) async fn parse_sse_stream_with_integrity(
                 let starts = match pending.push_frame(tool_calls) {
                     Ok(starts) => starts,
                     Err(message) => {
+                        // Identity conflicts do not establish an argument route.
+                        // Preserve the original fail-closed event sequence.
                         let _ = tx
                             .send(AgentEvent::Error {
                                 message: message.into(),
@@ -552,37 +555,34 @@ pub(crate) async fn parse_sse_stream_with_integrity(
             }
 
             if let Some(ref finish_reason) = choice.finish_reason {
-                let requested_stop_reason = match finish_reason.as_str() {
-                    "stop" => StopReason::EndTurn,
-                    "tool_calls" => StopReason::ToolUse,
-                    "length" => StopReason::MaxTokens,
-                    "content_filter" => {
-                        let _ = tx
-                            .send(AgentEvent::Error {
-                                message: "provider response filtered by content policy (finish_reason=content_filter)".into(),
-                            })
-                            .await;
-                        return;
-                    }
-                    "function_call" => {
-                        let _ = tx
-                            .send(AgentEvent::Error {
-                                message: "provider requested deprecated legacy function_call (finish_reason=function_call); use tool_calls".into(),
-                            })
-                            .await;
-                        return;
-                    }
+                let finish = classify_finish(finish_reason);
+                let requested_stop_reason = match finish {
+                    ToolStreamFinish::Stop => StopReason::EndTurn,
+                    ToolStreamFinish::ToolCalls => StopReason::ToolUse,
+                    ToolStreamFinish::Length => StopReason::MaxTokens,
                     _ => {
+                        pending
+                            .report(&tx, ToolStreamFailure::Unknown, Some(finish))
+                            .await;
+                        let message = match finish {
+                            ToolStreamFinish::ContentFilter => {
+                                "provider response filtered by content policy (finish_reason=content_filter)"
+                            }
+                            ToolStreamFinish::FunctionCall => {
+                                "provider requested deprecated legacy function_call (finish_reason=function_call); use tool_calls"
+                            }
+                            _ => "unsupported provider finish_reason: unknown",
+                        };
                         let _ = tx
                             .send(AgentEvent::Error {
-                                message: "unsupported provider finish_reason: unknown".into(),
+                                message: message.into(),
                             })
                             .await;
                         return;
                     }
                 };
 
-                if pending.emit(&tx).await.is_err() {
+                if pending.emit(&tx, protocol, Some(finish)).await.is_err() {
                     return;
                 }
 
@@ -642,6 +642,7 @@ pub(crate) async fn parse_sse_stream_with_integrity(
     }
 
     if utf8_decoder.finish().is_err() {
+        pending.report(&tx, ToolStreamFailure::Unknown, None).await;
         let _ = tx
             .send(AgentEvent::Error {
                 message: "provider stream decode error: invalid UTF-8 byte stream".into(),
@@ -650,6 +651,9 @@ pub(crate) async fn parse_sse_stream_with_integrity(
         return;
     }
 
+    pending
+        .report(&tx, ToolStreamFailure::MissingTerminal, None)
+        .await;
     let _ = tx
         .send(AgentEvent::Error {
             message:
@@ -657,6 +661,17 @@ pub(crate) async fn parse_sse_stream_with_integrity(
                     .into(),
         })
         .await;
+}
+
+fn classify_finish(reason: &str) -> ToolStreamFinish {
+    match reason {
+        "stop" => ToolStreamFinish::Stop,
+        "tool_calls" => ToolStreamFinish::ToolCalls,
+        "length" => ToolStreamFinish::Length,
+        "content_filter" => ToolStreamFinish::ContentFilter,
+        "function_call" => ToolStreamFinish::FunctionCall,
+        _ => ToolStreamFinish::Other,
+    }
 }
 
 fn finalized_tool_call_id(raw_id: &str, index: usize) -> String {
@@ -2632,6 +2647,10 @@ mod i168_terminal_outcome_tests {
     }
 
     async fn parse_raw_body(body: Vec<u8>) -> Vec<AgentEvent> {
+        parse_body_with_missing_bytes(body, 0).await
+    }
+
+    async fn parse_body_with_missing_bytes(body: Vec<u8>, missing: usize) -> Vec<AgentEvent> {
         let listener = TcpListener::bind("127.0.0.1:0")
             .await
             .expect("test operation should succeed");
@@ -2647,7 +2666,7 @@ mod i168_terminal_outcome_tests {
             let _ = socket.read(&mut request).await;
             let headers = format!(
                 "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-                body.len()
+                body.len() + missing
             );
             socket
                 .write_all(headers.as_bytes())
@@ -2670,6 +2689,83 @@ mod i168_terminal_outcome_tests {
             events.push(event);
         }
         events
+    }
+
+    #[tokio::test]
+    async fn lost_transport_after_an_argument_is_not_a_parse_failure() {
+        let frame = serde_json::json!({"choices":[{"delta":{"tool_calls":[{
+            "index": 3, "id": "sentinel", "function":{"name":"test","arguments":"{sentinel"}
+        }]}}]});
+        let events =
+            parse_body_with_missing_bytes(format!("data: {frame}\n\n").into_bytes(), 100).await;
+        assert!(terminal_error(&events).contains("transport"));
+        assert!(!format!("{events:?}").contains("sentinel"));
+        let Some(AgentEvent::ToolCallDiagnostic { diagnostic }) = events
+            .iter()
+            .find(|e| matches!(e, AgentEvent::ToolCallDiagnostic { .. }))
+        else {
+            panic!("missing transport diagnostic")
+        };
+        assert_eq!(diagnostic.failure, ToolStreamFailure::Transport);
+        assert_eq!(diagnostic.index, Some(3));
+        assert_eq!(diagnostic.argument_bytes, 9);
+        assert_eq!(diagnostic.argument_fragments, 1);
+        assert_eq!(diagnostic.parse_error, None);
+        assert_eq!(diagnostic.finish_reason, None);
+        assert!(
+            !events
+                .iter()
+                .any(|e| matches!(e, AgentEvent::ToolCall { .. } | AgentEvent::TurnEnd { .. }))
+        );
+    }
+
+    #[tokio::test]
+    async fn protected_inputs_require_original_validation_even_during_correction() {
+        use talos_core::provider::ProviderInvocationEvent;
+        for name in ["browser", "computer"] {
+            for raw in [
+                r#"{"application":"App","intent":"act","intent":"act"}"#.to_string(),
+                " ".repeat(16385),
+                "{".to_string(),
+            ] {
+                let mut pending = PendingToolCalls::default();
+                pending.calls.insert(
+                    0,
+                    PendingToolCall {
+                        name: name.into(),
+                        arguments: raw.clone(),
+                        fragments: 1,
+                        ..Default::default()
+                    },
+                );
+                let (tx, mut rx) = mpsc::channel(4);
+                let sender = InvocationSender::Original {
+                    tx,
+                    browser_tools: vec![name.to_string()],
+                };
+                let result = pending
+                    .emit(
+                        &sender,
+                        talos_core::tool::ToolProtocol::Native,
+                        Some(ToolStreamFinish::ToolCalls),
+                    )
+                    .await;
+                if raw == "{" {
+                    assert!(matches!(result, Ok(true)));
+                    assert!(matches!(
+                        rx.try_recv(),
+                        Ok(ProviderInvocationEvent::InvalidToolArguments { .. })
+                    ));
+                } else {
+                    assert!(result.is_err());
+                    assert!(matches!(
+                        rx.try_recv(),
+                        Ok(ProviderInvocationEvent::Legacy(AgentEvent::Error { .. }))
+                    ));
+                }
+                assert!(rx.try_recv().is_err());
+            }
+        }
     }
 
     fn terminal_error(events: &[AgentEvent]) -> &str {
@@ -2800,6 +2896,7 @@ mod tool_delta_properties {
         ) {
             let mut pending = PendingToolCalls::default();
             let mut expected = [None::<String>, None, None];
+            let mut counts = [0; 3];
             let indices = [0, 7, usize::MAX];
             for (slot, repeat_id, repeat_name, fragment) in fragments {
                 let index = indices[slot];
@@ -2822,6 +2919,8 @@ mod tool_delta_properties {
                 let call = &pending.calls[&index];
                 prop_assert_eq!(&call.id, &id);
                 prop_assert_eq!(&call.name, &name);
+                counts[slot] += 1;
+                prop_assert_eq!(call.fragments, counts[slot]);
                 prop_assert_eq!(&call.arguments, &*arguments);
                 prop_assert!(pending.calls.len() <= indices.len());
             }

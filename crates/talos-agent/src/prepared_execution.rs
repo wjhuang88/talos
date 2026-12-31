@@ -61,6 +61,7 @@ impl Agent {
         {
             return failure(PreparedFailureCode::InvalidReference, operation);
         }
+        let identity = crate::repetition::Key::new(call, Some(&arguments));
         let deadline = tokio::time::Instant::now() + self.permission_deadline;
         let admission = tokio::time::timeout_at(
             deadline,
@@ -151,7 +152,7 @@ impl Agent {
         }
         if self
             .execution_ledger
-            .reserve(context.turn_id, call)
+            .reserve_original(context.turn_id, call, identity)
             .is_err()
         {
             return failure(PreparedFailureCode::InvalidReference, operation);
@@ -162,10 +163,12 @@ impl Agent {
                 .catch_unwind(),
         )
         .await;
-        self.execution_ledger.complete(context.turn_id, call);
-        match result {
+        let output = match result {
             Ok(Ok(output)) => output,
             _ => failure(PreparedFailureCode::IndeterminateExecution, operation),
-        }
+        };
+        self.execution_ledger
+            .complete(context.turn_id, call, !output.output.result.is_error);
+        output
     }
 }

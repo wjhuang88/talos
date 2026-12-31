@@ -5,6 +5,15 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-31 - Isolate Cargo targets for worktree comparisons
+
+- Trigger: Comparing the [I448](docs/iterations/I448-streamed-tool-recovery.md) fixture on two worktrees.
+- Symptom: A successful run listed seven old tests and omitted the new correction cases.
+- Root cause: The worktrees shared a Cargo target directory. Cargo reused the prior test binary.
+- Fix: Discard that result, rebuild in an independent target directory and confirm the new test names.
+- Prevention: Give each source variant its own `CARGO_TARGET_DIR` when comparing regressions.
+- Promoted to rule/check: none.
+
 ## 2026-12-31 - Check display metadata for private references
 
 - During [I444](docs/iterations/I444-command-output-retention.md) review,
@@ -769,6 +778,8 @@ In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the reques
 - Promoted to rule/check: `checkout_existing_local_branch_preserves_onbranch_configuration` covers post-checkout and reference-transaction command refusal.
 
 ## Lesson Index
+
+- [Isolate Cargo targets for worktree comparisons](#2026-12-31---isolate-cargo-targets-for-worktree-comparisons) (I448).
 
 - [Account for file handles after a timeout](#2026-12-30---account-for-file-handles-after-a-timeout) (I444).
 - [Test command previews with a distinct host projection](#2026-12-30---test-command-previews-with-a-distinct-host-projection) (I444).
