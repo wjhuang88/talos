@@ -22,7 +22,7 @@
 
 [COMPUTER-006](backlog/active/COMPUTER-006-task-access.md) / [#1546](https://github.com/wjhuang88/talos/issues/1546) · [I427](iterations/I427-computer-tasks.md#verified-merge) · Complete / Closed via [#1561](https://github.com/wjhuang88/talos/pull/1561) at `472b986a0` under claim #1555. Task-based application selection and approval in ordinary TUI chat and the Rust SDK. [Required reads](backlog/active/COMPUTER-006-task-access.md#required-reads).
 
-[CI-001](backlog/active/CI-001-ci-reliability-follow-up.md) / [#1543](https://github.com/wjhuang88/talos/issues/1543) · Intake / Unclaimed. Track Windows Desktop timeouts, Action versions, script tests and CI performance. [Required reads](backlog/active/CI-001-ci-reliability-follow-up.md#required-reads).
+[CI-001](backlog/active/CI-001-ci-reliability-follow-up.md) / [#1543](https://github.com/wjhuang88/talos/issues/1543) · [W1–W6](tasks/2027-01-01-ci-workspace-validation.md) In Progress / Claimed on merge of #1656. Windows Desktop timeouts, Action versions and script extraction remain Intake / Unclaimed. [Required reads](backlog/active/CI-001-ci-reliability-follow-up.md#required-reads).
 
 [OHOS-001](backlog/active/OHOS-001-build-support.md) / [#1514](https://github.com/wjhuang88/talos/issues/1514) is in Intake and unclaimed for OHOS build support. [Required reads](backlog/active/OHOS-001-build-support.md#required-reads).
 
