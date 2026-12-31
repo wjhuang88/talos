@@ -757,4 +757,4 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 ## Bedrock credential integration (I447)
 
-[PROVIDER-003-E](../backlog/active/PROVIDER-003-E-bedrock-credentials.md) / [I447](I447-bedrock-credentials.md) / [#1638](https://github.com/wjhuang88/talos/issues/1638) — In Progress / Claimed and Active only on merge of PR_REF. Bedrock credential resolution and final SigV4 admission. Parent #132 stays open.
+[PROVIDER-003-E](../backlog/active/PROVIDER-003-E-bedrock-credentials.md) / [I447](I447-bedrock-credentials.md) / [#1638](https://github.com/wjhuang88/talos/issues/1638) — In Progress / Claimed and Active only on merge of #1639. Bedrock credential resolution and final SigV4 admission. Parent #132 stays open.

@@ -16,14 +16,14 @@
 | Work Slice | PROVIDER-003-E / #1638, Bedrock credential sources, expiry and final SigV4 admission |
 | Claimed At | 2026-12-31 |
 | Source Issue | #1638 |
-| Governance Claim PR | PR_REF |
+| Governance Claim PR | #1639 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Maintainer authorized issue intake and preparation of this proposal on 2026-12-31. Parallel activation and merge require a separate decision on PR_REF. |
+| Authorization Evidence | Maintainer authorized issue intake and preparation of this proposal on 2026-12-31. Parallel activation and merge require a separate decision on #1639. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-31 |
-| Handoff / Release Condition | Activate only on PR_REF merge. Close after verified delivery and reconciliation or record an explicit blocker and handoff. |
+| Handoff / Release Condition | Activate only on #1639 merge. Close after verified delivery and reconciliation or record an explicit blocker and handoff. |
 
-This proposal takes effect only when PR_REF merges into main. No implementation branch before activation.
+This proposal takes effect only when #1639 merges into main. No implementation branch before activation.
 
 ## Selection and dependencies
 
