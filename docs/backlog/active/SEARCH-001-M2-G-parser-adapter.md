@@ -1,6 +1,6 @@
 # SEARCH-001-M2-G Offline parser adapter
 
-Status: In Progress
+Status: Complete
 
 [Parent](SEARCH-001-M-provider-plugins.md) · [I441](../../iterations/I441-search-parser-adapter.md) · [#1392](https://github.com/wjhuang88/talos/issues/1392)
 
@@ -8,7 +8,7 @@ Status: In Progress
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | SEARCH-001-M2-G private offline parser adapter design and conformance |
@@ -16,12 +16,12 @@ Status: In Progress
 | Source Issue | #1392 |
 | Governance Claim PR | #1606 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | On 2026-12-30 the maintainer authorized design, claim proposal and independent review only. Merge and implementation require separate authorization. |
-| Implementation PR | Not started |
-| Last Updated | 2026-12-30 |
+| Authorization Evidence | On 2026-12-30 the maintainer authorized design, claim proposal and independent review only. The maintainer subsequently authorized activation and offline development, then #1625 and I441 closeout on 2026-12-31. |
+| Implementation PR | #1625 |
+| Last Updated | 2026-12-31 |
 | Handoff / Release Condition | Record both consumers' results, mismatches and remaining integration gaps, or release with a blocker. Live delegation stays NO-GO. |
 
-Activation only on merge of [#1606](https://github.com/wjhuang88/talos/pull/1606). No implementation before activation and authorization.
+Claim #1606 activated I441 at `ee1c2c9f`.
 
 ## Acceptance
 
@@ -32,3 +32,11 @@ Activation only on merge of [#1606](https://github.com/wjhuang88/talos/pull/1606
 ## Required reads
 
 [Design](../../proposals/search-offline-parser-adapter.md), [ADR-157](../../decisions/157-search-provider-boundary.md), [host applicability](../../reference/SEARCH-001-M2-F-OFFLINE.md), [I414 model](../../../tests/fixtures/search-contract/model.rs) and [vectors](../../../tests/fixtures/search-contract/cases.txt).
+
+## Offline acceptance on 2026-12-31
+
+Completion Commit: `658ca8c8d592ad52be24c3e116ad0013e338a72f`
+
+[Implementation #1625](https://github.com/wjhuang88/talos/pull/1625) merged after independent technical, API and security review of `0d32d8295814a68091aff0d87790a5c5aae3362a`. [CI #6521](https://github.com/wjhuang88/talos/actions/runs/52785313249) passed all 17 executed jobs. The [Windows workspace log](https://github.com/wjhuang88/talos/actions/runs/52785313249/job/163386048740) confirms four tests across two binaries.
+
+Each consumer checked all 39 frozen cases with a shared driver. Both detected wrong correlation, operation misclassification and merged row boundaries in temporary mutations. See [offline evidence](../../reference/SEARCH-001-M2-G-OFFLINE.md). Only I441 / M2-G closes. Production integration, confinement and revocation inside CONNECT remain unverified. M2, #1392 and #624 remain open. Live delegation stays NO-GO.
