@@ -37,9 +37,8 @@ Record reviewed evidence and the disposition of unresolved work before closure.
 ## Workspace validation work items
 
 [Execution record](../../tasks/2027-01-01-ci-workspace-validation.md) for the Talos performance follow-up.
-All items remain unchecked and unassigned. Before implementation, reconcile #1543,
-inventory open iterations, agree the work slice and reviewer, and establish an
-effective target-branch claim under the [collaboration SOP](../../sop/AGENT-COLLABORATION.md).
+Only W1–W6 enter In Progress under #1656 on merge to main.
+The remaining intake stays unassigned under the [collaboration SOP](../../sop/AGENT-COLLABORATION.md).
 Keep Windows Desktop scheduling, Action pinning, script extraction and plugin
 work independently tracked. No release, product or branch protection change.
 

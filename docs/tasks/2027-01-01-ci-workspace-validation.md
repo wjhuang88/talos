@@ -1,6 +1,6 @@
 # CI-001 workspace validation
 
-Status: Intake / Unclaimed
+Status: In Progress / Claimed
 
 This task owns only [W1–W6](../backlog/active/CI-001-ci-reliability-follow-up.md#workspace-validation-work-items)
 under [#1543](https://github.com/wjhuang88/talos/issues/1543). The umbrella stays open.
@@ -55,15 +55,15 @@ next check and recovery command. No pass by timeout or missing data.
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | CI-001 W1–W6 · Talos workspace validation cost, acceptance coverage and lifecycle |
-| Claimed At | Not applicable |
+| Claimed At | 2027-01-01 |
 | Source Issue | #1543 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1656 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Sole maintainer authorized #1543 W1–W6 PRs and merges after independent Agent review and passing exact-head checks. Only the shared maintainer identity is available. |
 | Implementation PR | Not started |
 | Last Updated | 2027-01-01 |
 | Handoff / Release Condition | Verify W1–W6 or document remaining measurements and the exact resume gate. |
