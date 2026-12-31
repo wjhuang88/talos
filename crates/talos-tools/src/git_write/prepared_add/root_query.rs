@@ -270,3 +270,8 @@ exit 129
         );
     }
 }
+
+// Exercise the proposed handoff without enabling fallback or issuing a writer proof.
+#[cfg(test)]
+#[path = "legacy_review.rs"]
+mod legacy_review;
