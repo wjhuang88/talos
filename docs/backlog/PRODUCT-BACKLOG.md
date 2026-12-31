@@ -50,6 +50,8 @@
 
 [SEARCH-001-M2-C](active/SEARCH-001-M2-C-offline-observation.md) / [I417](../iterations/I417-search-offline-observation.md) is Cancelled / Closed by scope reduction under [#1392](https://github.com/wjhuang88/talos/issues/1392). Independent observation remains inconclusive. Live delegation remains NO-GO. [Required reads](active/SEARCH-001-M2-C-offline-observation.md#required-reads).
 
+[SEARCH-001-M2-H](active/SEARCH-001-M2-H-wasm-bridge.md) / [I446](../iterations/I446-search-wasm-bridge.md) is Active / Claimed on merge of [#1637](https://github.com/wjhuang88/talos/pull/1637) for offline WASM tests only. Live delegation stays NO-GO.
+
 [SEARCH-001-M2-G](active/SEARCH-001-M2-G-parser-adapter.md) / [I441](../iterations/I441-search-parser-adapter.md) is Complete / Closed for offline parser conformance in [#1625](https://github.com/wjhuang88/talos/pull/1625). M2 remains open. Live delegation stays NO-GO.
 
 [SEARCH-001-M2-F](active/SEARCH-001-M2-F-host-parity.md) / [I435](../iterations/I435-search-host-parity.md) is Complete / Closed for offline host checks in [#1588](https://github.com/wjhuang88/talos/pull/1588). M2 remains open. Live delegation stays NO-GO.
