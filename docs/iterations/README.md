@@ -1,4 +1,4 @@
-[PROVIDER-010](../backlog/active/PROVIDER-010-streamed-tool-recovery.md) / [I448](I448-streamed-tool-recovery.md) / [#1641](https://github.com/wjhuang88/talos/issues/1641) · Intake / Unclaimed. Recover only undispatched tool calls with safe SDK diagnostics. [Required reads](../backlog/active/PROVIDER-010-streamed-tool-recovery.md#required-reads).
+[PROVIDER-010](../backlog/active/PROVIDER-010-streamed-tool-recovery.md) / [I448](I448-streamed-tool-recovery.md) / [#1641](https://github.com/wjhuang88/talos/issues/1641) · In Progress / Claimed. Recover undispatched calls and report safe evidence. Effective on #1644 merge. [Required reads](../backlog/active/PROVIDER-010-streamed-tool-recovery.md#required-reads).
 
 [I445](I445-unix-computer-actions.md#verified-merge) · [COMPUTER-009](../backlog/active/COMPUTER-009-unix-actions.md) / [#1629](https://github.com/wjhuang88/talos/issues/1629) · Complete / Closed. Linux and macOS semantic actions in [PR #1631](https://github.com/wjhuang88/talos/pull/1631) at `ed610f78e`.
 

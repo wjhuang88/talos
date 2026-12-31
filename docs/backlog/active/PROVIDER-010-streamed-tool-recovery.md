@@ -1,6 +1,6 @@
 # PROVIDER-010 Recover malformed streamed tool arguments
 
-Status: Intake / Unclaimed
+Status: In Progress
 
 Source: [GitHub Issue #1641](https://github.com/wjhuang88/talos/issues/1641)
 
@@ -12,15 +12,15 @@ Parent Epic: None
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | PROVIDER-010 / I448, bounded correction of undispatched native Chat Completions calls and safe SDK evidence |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-31 |
 | Source Issue | #1641 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1644 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Sole maintainer requested unattended completion. Require independent review, CI and separate delegated decision for #1644. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-31 |
 | Handoff / Release Condition | Verify the offline SDK, CLI, history, permission and failure cases on main before closure. |

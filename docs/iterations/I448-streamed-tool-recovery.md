@@ -1,6 +1,6 @@
 # I448 Recover an undispatched streamed tool call
 
-> Document status: Planned
+> Document status: Active
 > Published plan date: 2026-12-31
 > Baseline: c01b1603e4a6b1481374a7e271572d5e358aee3c
 > Planned objective: Preserve earlier results when a model emits malformed tool arguments.
@@ -10,15 +10,15 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
 | Work Slice | PROVIDER-010 / I448, bounded correction of undispatched native Chat Completions calls and safe SDK evidence |
-| Claimed At | Not applicable |
+| Claimed At | 2026-12-31 |
 | Source Issue | #1641 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1644 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Sole maintainer requested unattended completion. Require independent review, CI and separate delegated decision for #1644. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-31 |
 | Handoff / Release Condition | Verify the offline SDK, CLI, history, permission and failure cases on main before closure. |
