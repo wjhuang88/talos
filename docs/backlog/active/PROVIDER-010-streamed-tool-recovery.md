@@ -1,6 +1,6 @@
 # PROVIDER-010 Recover malformed streamed tool arguments
 
-Status: In Progress
+Status: Review / Claimed
 
 Source: [GitHub Issue #1641](https://github.com/wjhuang88/talos/issues/1641)
 
@@ -77,3 +77,13 @@ and [SDK guidance](../../reference/RUNTIME-SDK-CONTRACT.md).
 Use [I448](../../iterations/I448-streamed-tool-recovery.md) for the
 offline validation matrix and execution evidence. Keep unmet criteria
 here and in #1641. Update derived views only after the owners.
+
+## Implementation candidate
+
+[ADR-177](../../decisions/177-streamed-tool-recovery.md) and the
+[I448 checks](../../iterations/I448-streamed-tool-recovery.md#local-verification)
+cover `0bddea74ccfa86ac6ea99262760d21f0090842e9` including the changes in `c49e2dd1a`.
+The adapter classifies complete native calls by index. The agent
+requests only the failed set and rejects replays. The SDK exposes
+bounded progress evidence. Completion awaits reviewed integration,
+current main and the closure record. No paid provider or user data.
