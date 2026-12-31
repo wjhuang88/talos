@@ -111,6 +111,12 @@ jobs:
     runs-on: ${{ needs.classify-changes.outputs.full_validation == 'false' && 'ubuntu-latest' || 'macos-15' }}
     timeout-minutes: 75
 
+    # Match Windows for CI-only dev and test builds. Retain debug assertions.
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
+
     steps:
       - uses: actions/checkout@v4
         with:

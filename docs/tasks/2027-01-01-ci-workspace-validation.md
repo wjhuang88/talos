@@ -113,3 +113,23 @@ and no compiles. Explicit shared composition on the full workspace reused
 the same Agent test binary in 0.34 seconds. Keep the actual Windows and
 macOS results pending. Next, measure the isolated and full paths with the
 unchanged preflight and the updated job commands.
+
+## W4 trials selected
+
+The CLI stand-alone graph omits workspace-only text backends. Keep the
+default builds and the explicit Windows check and Clippy gates. Test debug
+information off on macOS CI as on Windows. Keep debug assertions and
+standalone and tagged release profiles unchanged. Both optimize the existing
+job directly without fanning out. Windows Tools, Plugin and CLI execution
+costs remain visible. Do not parallelize timing-sensitive tests or weaken
+their deadlines.
+
+The Actions cache storage limit endpoint reported 10 GB. At 17:38 UTC on
+2026-12-31 the five #1652 Test Kit PR archives occupied about 4.7 GiB.
+The main Windows cache visible at 17:21 was absent. The reason for that
+specific eviction is unknown. Stop saving PR-only Kit caches, retaining
+restores, release behavior and complete Kit checks. See GitHub's
+[cache scope and size limits](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching)
+and the [cache action inputs](https://github.com/Swatinem/rust-cache/blob/d1527c8f67ef9af357290475d4af4b0fab8f12e0/action.yml).
+The measurement branch alone can prime its own isolated cache. Compare
+unchanged product sources and the same set of jobs before accepting savings.

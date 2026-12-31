@@ -98,6 +98,17 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("test result: ok. 1 passed", mac)
         self.assertIn("cargo build --locked -p talos-cli", mac)
 
+    def test_cache_and_debug_settings_keep_release_and_local_defaults(self):
+        for name in ("preflight", "windows-workspace"):
+            for key in ("CARGO_PROFILE_DEV_DEBUG", "CARGO_PROFILE_TEST_DEBUG", "CARGO_INCREMENTAL"):
+                self.assertIn(f'{key}: "0"', JOBS[name])
+            self.assertIn("save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}", JOBS[name])
+            self.assertNotIn("DEBUG_ASSERTIONS", JOBS[name])
+        self.assertNotIn("CARGO_PROFILE_", (ROOT / "scripts/release_preflight.sh").read_text())
+        kit = (WORKFLOWS / "plugin-testkit.yml").read_text()
+        self.assertIn("save-if: ${{ github.event_name != 'pull_request' }}", kit)
+        self.assertIn("cargo build --release --locked -p talos-plugin-testkit", kit)
+
     def test_only_windows_desktop_runs_the_full_suite_serially(self):
         command = "cargo test -p talos-desktop --features desktop-ui --locked"
         for name in ("windows-desktop", "macos-desktop", "linux-desktop"):
