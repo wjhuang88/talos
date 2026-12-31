@@ -17,12 +17,12 @@
 | Source Issue | #1638 |
 | Governance Claim PR | #1639 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Maintainer authorized issue intake and preparation of this proposal on 2026-12-31. Parallel activation and merge require a separate decision on #1639. |
+| Authorization Evidence | Maintainer authorized issue intake and preparation of this proposal on 2026-12-31. The maintainer separately authorized parallel activation, governance merge and offline development. #1639 merged at 90e09f9c after CI #6551 and independent review. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-31 |
 | Handoff / Release Condition | Activate only on #1639 merge. Close after verified delivery and reconciliation or record an explicit blocker and handoff. |
 
-This proposal takes effect only when #1639 merges into main. No implementation branch before activation.
+The #1639 merge activated I447. Runtime changes require design review. No implementation merge or live AWS calls authorized.
 
 ## Outcome and scope
 
@@ -49,3 +49,83 @@ No implicit profile, credential_process, metadata discovery, STS calls, SSO, per
 | E07 | Factory and Agent stream with tool continuation and synthetic secrets | Verify redacted errors, traces and exports. Other provider routes never read AWS credentials. |
 
 Use isolated fixtures with synthetic data and controlled clocks. Record test names, request counts, exact commits and residuals. Require independent technical and security review before implementation acceptance.
+
+## Offline design proposal (2026-12-31)
+
+[CI #6551](https://github.com/wjhuang88/talos/actions/runs/52887448626) and independent
+review covered the claim. The design remains a proposal. No new source is enabled.
+
+### Source and lifetime
+
+Read the complete environment pair and optional session token on each dispatch.
+Keep the compatibility route uncached. An absent expiry is not a renewable
+lease. Never invent one. Preserve errors for partial pairs and blank tokens.
+
+Require a trusted host to select one named profile and an owned file outside
+the project. Accept only an unambiguous static pair or a session tuple with
+explicit expiry. No config expansion, includes, executable helpers, ambient
+discovery or fallback. Reject duplicate keys or sections, oversized input,
+links, nonregular files and unverifiable ownership or write access. Validate
+an opened handle and trusted ancestors. Unsupported platforms stay disabled
+pending native permission tests. Treat extended expiry metadata as a distinct
+Talos contract. Do not claim general AWS profile compatibility.
+
+Read a bounded snapshot before acquisition and recheck file identity and
+contents before admission. Use opaque generations. Never log paths or secrets.
+Static pairs stay per-attempt. Isolate expiring tuples by host selection,
+source generation, principal, region and service. Retire at the earlier wall
+or monotonic bound with a single 60-second margin. Do not extend validity or
+mint a token. Refresh requires a new snapshot.
+
+Check the starting generation under the publication gate. A verified change
+advances it before another identity is published. Reject stale readers even
+if the file later reverts. The last successful handle and path check defines
+the observed snapshot. Reject any observed generation change at admission.
+An unobserved write may take effect on the next request. Filesystem checks
+and network handoff cannot be atomic.
+
+### Final request boundary
+
+C requires issuer and exchange URLs and inserts Bearer. Preserve that path.
+Use a closed Bedrock-specific admission path without synthetic OAuth URLs
+or caller-supplied signing callbacks. Reject preexisting authorization, signing
+headers, host overrides and destination changes before acquisition. Seal POST,
+encoded model path, region, service, query, headers and immutable serialized
+bytes. Use aws-sigv4 with current wall time for each admitted attempt.
+
+Under B's current-lease check copy only bounded identity fields. Keep the
+private signing copy synchronous, clear owned buffers on drop, redact Debug
+and errors and mark authorization and session headers sensitive. Review any
+upstream library copies separately. Never hold the resolver lock while hashing
+the payload, reading files or doing I/O. Recheck generation, image permission,
+lease revision, cancellation and deadline before handoff. No recall guarantee.
+
+### Time and failure policy
+
+The test-only signing_window model proposes a maximum five seconds between
+sampling signing time and admission, with at most one second of divergence
+between the two elapsed clocks. Both limits are inclusive. Reject rollback,
+deadline equality and remaining lifetime at or below 60 seconds. Never adjust
+the clock from response headers. These are local policy proposals. The model
+takes raw expiry to isolate the boundary. In production B must retain the
+original monotonic deadline from acquisition and apply the margin only once.
+
+The existing provider loop retries RateLimited, ServerError and NetworkError.
+Local clock, age, expiry and destination failures must be terminal, never
+NetworkError. Keep cancellation and deadline distinct. A managed session must
+not inherit automatic replay for transport failure, skew, denial, throttling
+or partial delivery. Preserve the environment route's existing retry policy
+for unrelated failures and re-sign every eligible attempt. No redirects.
+
+Review the trusted selector, private tuple representation, time policy and
+platform checks before wiring any runtime behavior.
+
+### Review clarification
+
+B currently subtracts 10% of the lifetime, clamped to 1–60 seconds.
+For managed Bedrock sessions, propose a private source-specific margin
+selected when B constructs the lease. Apply 60 seconds to the original
+expiry once, in place of the proportional calculation. Do not pre-adjust
+the source expiry or subtract another margin at dispatch. Keep all other
+sources unchanged. Test a short lifetime where the policies differ before
+enabling managed credentials. This requires review of B and remains unimplemented.
