@@ -53,6 +53,28 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual(tests, [command + suffix], name)
             self.assertNotIn("RUST_TEST_THREADS", JOBS[name])
 
+    def test_unix_actions_follow_existing_computer_sessions(self):
+        self.assertRegex(CI, r"\n  COMPUTER_ACTION_SOURCE: '[0-9a-f]{40}'\n")
+        for job, os_name, previous in (
+            ("computer-host", "apple-darwin", "run: python -B scripts/accept_computer_host.py\n"),
+            ("computer-linux", "unknown-linux-musl", "computer-gnu.log"),
+        ):
+            before, after = JOBS[job].split("ref: ${{ env.COMPUTER_ACTION_SOURCE }}")
+            for cpu in ("x86_64", "aarch64"):
+                self.assertIn(f"target: {cpu}-{os_name} }}", before)
+            self.assertIn(previous, before)
+            self.assertIn("persist-credentials: false", after)
+            self.assertIn("path: target/computer-actions", after)
+            self.assertIn("SOURCE: ${{ env.COMPUTER_ACTION_SOURCE }}", after)
+            self.assertNotIn("continue-on-error", JOBS[job])
+            run = "python -B scripts/accept_computer_host.py --actions"
+            if job == "computer-host":
+                self.assertIn("if: runner.os == 'macOS'", before.rsplit("- uses:", 1)[1])
+                self.assertIn("if: runner.os == 'macOS'", after)
+            else:
+                run = "dbus-run-session -- " + run
+            self.assertIn("run: " + run, after)
+
     def test_selected_jobs_and_release_only_call_one_kit(self):
         for name in ("testkit", "computer-linux", "computer-host"):
             self.assertIn("needs: [governance, classify-changes]", JOBS[name])

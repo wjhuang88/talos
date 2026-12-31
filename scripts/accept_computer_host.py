@@ -1,7 +1,7 @@
-"""Exercise an installed CLI against a fresh, pinned build on disposable CI hosts.
+"""Exercise manual CLI sessions or semantic SDK setup on disposable CI hosts.
 
-The script never accepts a prebuilt package or an arbitrary operation. It selects
-its own child PID and does not enumerate windows, inspect controls or write.
+Only use a fresh build at the fixed revision and a test-owned application.
+Never enumerate windows, inspect controls, request images or perform effects.
 """
 import errno
 import hashlib
@@ -21,25 +21,29 @@ def require(condition, message):
         raise RuntimeError(message)
 
 
-def candidate(target):
-    repo = Path("target/computer-producer").resolve()
+def candidate(target, *, actions=False):
+    repo = Path("target", "computer-actions" if actions else "computer-producer").resolve()
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
     require(commit == os.environ["SOURCE"], "producer revision mismatch")
     require(not subprocess.check_output(["git", "status", "--porcelain"], cwd=repo),
             "expected clean producer sources")
-    directory = repo / "target" / "computer-session"
+    mode = "--actions" if actions else "--session"
+    version = "0.2.0" if actions else "0.1.0"
+    directory = repo / "target" / ("computer-actions" if actions else "computer-session")
     require(not directory.exists(), "expected a fresh producer build")
     subprocess.run([sys.executable, "-B", "scripts/test_computer_fixture.py", target,
-                    "--session", "--output", str(directory)], cwd=repo, check=True)
+                    mode, "--output", str(directory)], cwd=repo, check=True)
     record = json.loads((directory / f"{target}.json").read_bytes())
-    package = directory / f"talos-computer-0.1.0-{target}.tbnd"
+    package = directory / f"talos-computer-{version}-{target}.tbnd"
+    passive = ["hello", "capabilities", "open_session", "close_session", "stop"]
+    exchange = {"--session": passive, "--actions": passive} if actions else passive
     digest = hashlib.sha256(package.read_bytes()).hexdigest()
     require(record["target"] == target and record["source"] == commit
             and record["run"] == os.environ["GITHUB_RUN_ID"]
             and record["attempt"] == os.environ["GITHUB_RUN_ATTEMPT"]
             and record["asset"] == package.name and record["sha256"] == digest
             and record["bytes"] == package.stat().st_size
-            and record["exchange"] == ["hello", "capabilities", "open_session", "close_session", "stop"]
+            and record["exchange"] == exchange
             and record["device"] is False, "unmatched local build")
     print(f"Local producer {commit} {target} {digest}", flush=True)
     return package, digest
@@ -259,11 +263,39 @@ def chat(binary, home, cwd, package, digest):
     print("PASS installed TUI picker, local confirmation and disable", flush=True)
 
 
+def passive_actions(target):
+    # Use a separate source pin from the legacy session. Build locally, then
+    # invoke the Rust host outside Cargo to avoid inheriting build descriptors.
+    package, digest = candidate(target, actions=True)
+    output = subprocess.check_output([
+        "cargo", "test", "--locked", "-p", "talos-tools", "--no-default-features",
+        "--features", "computer-helper,plugin-acceptance", "--test", "computer_actions",
+        "--no-run", "--message-format=json-render-diagnostics",
+    ], text=True)
+    test, = (row["executable"] for row in map(json.loads, output.splitlines())
+             if row["reason"] == "compiler-artifact" and row["target"]["kind"] == ["test"]
+             and row["target"]["name"] == "computer_actions")
+    result = subprocess.run([test, "--nocapture", "--color", "never"],
+                            env=os.environ | {"TALOS_I445_PACKAGE": str(package)},
+                            close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                            timeout=90, text=True)
+    print(result.stdout, flush=True)
+    result.check_returncode()
+    require(f"approved {target} {digest} capabilities, open, close and cleanup" in result.stdout,
+            "missing passive action task receipt")
+
+
 def main():
     require(os.environ.get("GITHUB_ACTIONS") == "true"
             and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted",
             "only run on a disposable hosted runner")
     target = os.environ["COMPUTER_TARGET"]
+    if sys.argv[1:] == ["--actions"]:
+        require(target in ("aarch64-apple-darwin", "x86_64-apple-darwin",
+                           "x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"),
+                "expected a Unix action target")
+        return passive_actions(target)
+    require(len(sys.argv) == 1, "unexpected arguments")
     require(target in ("aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-pc-windows-msvc"),
             "unexpected target")
     binary = Path("target/installed/bin", "talos.exe" if os.name == "nt" else "talos").resolve()
