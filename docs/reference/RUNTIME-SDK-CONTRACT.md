@@ -666,6 +666,26 @@ verify against `crates/talos-runtime/src/lib.rs` if the surface may have changed
 | `RuntimeSkill`, `RuntimeSkillLoader` | `talos_skill::Skill`, `talos_skill::SkillLoader` | Parsed skills for `RuntimeBuilder::skill_read_tool` and activation |
 | `RuntimeSkillActivation`, `RuntimeSkillReadLimits` | `talos_skill::SkillActivation`, `talos_skill::SkillReadLimits` | Bounded, confined Level 1/2 content for `RuntimeHandle::set_skill_context` (ADR-092) |
 
+### Streamed tool diagnostics
+
+On the unreleased SDK, handle `AgentEvent::ToolCallDiagnostic { diagnostic }` in
+`TurnEventPayload::Progress`. Keep reading through the session's completion event.
+The ordered stream can carry a separate diagnostic for each affected index.
+`ToolCallDiagnostic` includes the observed failure, allowlisted finish reason (when
+present), index, UTF-8 byte and fragment counts, optional JSON category and position,
+dispatch state, correction count and [action](PROVIDER-TERMINAL-OUTCOMES.md#streamed-tool-arguments).
+A verification request for an uncertain effect has unknown dispatch, no index or parse
+position and zero argument counts. Do not attribute a rejected call's index to that effect.
+
+The transient record excludes tool names, IDs, arguments, raw error strings and credentials.
+It does not add a chat message or persisted diagnostic. Consumers of serialized events
+should tolerate the new `tool_call_diagnostic` variant and future enum values.
+Use the [external Rust example](../../tests/fixtures/runtime-sdk-external/src/tool_recovery.rs)
+to check the public facade. A trusted adapter may send private
+`ProviderInvocationEvent::InvalidToolArguments` only for fully received, undispatched
+native calls. A string error or public diagnostic cannot initiate a correction.
+See [ADR-177](../decisions/177-streamed-tool-recovery.md) for compatibility and rollback.
+
 ### I280 facade signature closure (source development)
 
 These canonical types are explicitly exported at the `talos_runtime` root in I280.

@@ -641,7 +641,12 @@ impl LanguageModel for OpenAIProvider {
         images: Vec<talos_core::provider::EphemeralImage>,
     ) -> ProviderResult<talos_core::provider::ProviderInvocationStream> {
         use talos_core::provider::ProviderInvocationStream;
-        if browser_tools.is_empty() && images.is_empty() {
+        // Native Chat Completions carries private, per-index rejection evidence
+        // even when no protected tools or images were supplied.
+        if browser_tools.is_empty()
+            && images.is_empty()
+            && protocol != talos_core::tool::ToolProtocol::Native
+        {
             return self
                 .stream_with_protocol(messages, tools, protocol, progress_tx)
                 .await

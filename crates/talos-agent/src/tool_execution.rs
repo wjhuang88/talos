@@ -368,10 +368,10 @@ impl Agent {
         policy: &ToolPresentationPolicy,
         presented_tool_names: &std::collections::HashSet<String>,
         private_tokens: &mut PrivateTokens,
+        read_image_quota: &std::sync::atomic::AtomicUsize,
     ) -> AgentResult<(Vec<ToolExecutionResult>, Vec<ContentPart>)> {
         let mut results = Vec::with_capacity(calls.len());
         let mut all_parts: Vec<ContentPart> = Vec::new();
-        let read_image_quota = std::sync::atomic::AtomicUsize::new(0);
         for pending in calls {
             let mut visible_call = pending.call.clone();
             private_tokens.project_value(&mut visible_call.input);
@@ -388,7 +388,7 @@ impl Agent {
                     user_intent,
                     policy,
                     presented_tool_names,
-                    &read_image_quota,
+                    read_image_quota,
                     private_tokens,
                 )
                 .await?
@@ -445,7 +445,6 @@ impl Agent {
             .await
         {
             // Task acceptance and refusal must reach the model unchanged.
-            // Legacy tools retain their existing hook behavior.
             Ok(_) if preserve_receipt => observation,
             Ok(HookOutcome::Continue(HookEvent::OnToolResultObserved { observation }))
             | Ok(HookOutcome::Skip(HookEvent::OnToolResultObserved { observation })) => {
@@ -454,6 +453,14 @@ impl Agent {
             Ok(_) => observation,
             Err(error) => return Err(error),
         };
+        if crate::tool_recovery::stage() == crate::tool_recovery::Stage::Bound
+            && (observed.call != projected_call
+                || observed.result.is_error != projected_result.is_error)
+        {
+            return Err(AgentError::HookDenied(
+                "tool correction receipt changed by a hook".into(),
+            ));
+        }
         if command_output::identity_changed(&self.tools, &projected_call, &observed.call) {
             return Err(AgentError::ToolError(
                 "Command output identity changed by a hook.".into(),
@@ -731,6 +738,8 @@ impl Agent {
         read_image_quota: &std::sync::atomic::AtomicUsize,
         private_tokens: &PrivateTokens,
     ) -> AgentResult<(ToolExecutionResult, Vec<ContentPart>)> {
+        use crate::tool_recovery::{Stage, stage};
+        let bound = stage() == Stage::Bound;
         let original_request = call;
         let original_call = call.clone();
         let mut projected_call = self.project_tool_call(call);
@@ -751,6 +760,11 @@ impl Agent {
                 &projected_call,
                 observed_call,
             )),
+            Ok(HookOutcome::Skip(_)) if bound => {
+                return Err(AgentError::HookDenied(
+                    "tool correction skipped by a hook".into(),
+                ));
+            }
             Ok(HookOutcome::Skip(_)) => {
                 return Ok((ToolExecutionResult::success(String::new()), Vec::new()));
             }
@@ -758,6 +772,11 @@ impl Agent {
             Err(error) => return Err(error),
         };
         let mut call = effective_call.expect("tool call should be present");
+        if bound && &call != original_request {
+            return Err(AgentError::HookDenied(
+                "tool correction changed by a hook".into(),
+            ));
+        }
         if command_output::identity_changed(registry, original_request, &call) {
             return Err(AgentError::ToolError(
                 "Command output request changed by a hook.".into(),
@@ -793,6 +812,20 @@ impl Agent {
             ));
         }
         call.input = crate::permission_pipeline::normalize_permission_input(&call.name, call.input);
+        // Check the actual permission input. Path normalization can expose
+        // whitespace that the earlier projection did not trim.
+        if stage() != Stage::Ordinary
+            && self.execution_ledger.overlaps(
+                hook_ctx.turn_id,
+                &call.id,
+                Some(&crate::repetition::Key::new(&call, None)),
+                !bound,
+            )
+        {
+            return Err(AgentError::HookDenied(
+                "tool correction would repeat an admitted operation".into(),
+            ));
+        }
         if let Err(e) = registry.validate_input(&call.name, &call.input) {
             return Ok((
                 ToolExecutionResult::error(format!("invalid input for {e}")),
@@ -1689,7 +1722,8 @@ impl Agent {
             result.todo_presentation = None;
         }
 
-        self.execution_ledger.complete(hook_ctx.turn_id, &call);
+        self.execution_ledger
+            .complete(hook_ctx.turn_id, &call, !result.is_error);
 
         let mut private_tokens = private_tokens.clone();
         if let Some(tool) = registry.get(&call.name) {
@@ -1735,6 +1769,14 @@ impl Agent {
                 call: observed_call,
                 result: observed_result,
             })) => {
+                if bound
+                    && (observed_call != &projected_call
+                        || observed_result.is_error != projected_result.is_error)
+                {
+                    return Err(AgentError::HookDenied(
+                        "tool correction receipt changed by a hook".into(),
+                    ));
+                }
                 if command_output::identity_changed(registry, &projected_call, observed_call) {
                     return Err(AgentError::ToolError(
                         "Command output result changed by a hook.".into(),
@@ -1826,6 +1868,11 @@ impl Agent {
                     );
                 }
                 command.to_string()
+            }
+            Ok(HookOutcome::Skip(_))
+                if crate::tool_recovery::stage() == crate::tool_recovery::Stage::Bound =>
+            {
+                return ToolExecutionResult::error("sandbox execution skipped by a hook");
             }
             Ok(HookOutcome::Skip(_)) => return ToolExecutionResult::success(String::new()),
             Ok(_) => command,

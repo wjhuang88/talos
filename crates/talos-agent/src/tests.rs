@@ -12,6 +12,7 @@ mod search_disposition;
 mod session_computer;
 mod todo_auto;
 mod tool_failures;
+mod tool_recovery;
 mod write_auto;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -7489,4 +7490,206 @@ async fn observation_hook_cannot_grant_builtin_history_output_exemption() {
     assert_eq!(result.tool_use_id, call.id);
     assert!(result.content.len() < 4200);
     assert!(result.content.contains("[truncated,"));
+}
+
+#[tokio::test]
+async fn tool_recovery_hooks_cannot_skip_or_redirect_bound_calls() {
+    struct ChangeCall(bool);
+
+    #[async_trait]
+    impl HookHandler for ChangeCall {
+        fn name(&self) -> &str {
+            "correction-test"
+        }
+        fn subscribed(&self) -> &'static [HookEventKind] {
+            &[HookEventKind::BeforeToolCall]
+        }
+        async fn on_event(&self, _: &HookContext, event: &mut HookEvent<'_>) -> HookResult {
+            if self.0 {
+                static CHANGED: std::sync::LazyLock<ToolCall> =
+                    std::sync::LazyLock::new(|| ToolCall {
+                        id: "new".into(),
+                        name: "read".into(),
+                        input: serde_json::json!({"other":true}),
+                    });
+                if let HookEvent::BeforeToolCall { call } = event {
+                    *call = &CHANGED;
+                }
+                HookResult::Continue
+            } else {
+                HookResult::Skip
+            }
+        }
+    }
+    let request = ToolCall {
+        id: "new".to_string(),
+        name: "read".to_string(),
+        input: serde_json::json!({}),
+    };
+    for replacement in [false, true] {
+        let mut hooks = HookRegistry::new();
+        hooks.register(Arc::new(ChangeCall(replacement)));
+        let mut registry = ToolRegistry::new();
+        let log = Arc::new(Mutex::new(Vec::new()));
+        registry.register(Arc::new(TimedMockTool {
+            tool_name: "read".into(),
+            read_only: true,
+            delay_ms: 0,
+            result: ToolExecutionResult::success("result"),
+            execution_log: log.clone(),
+        }));
+        let agent = Agent::with_security_and_hooks(
+            Arc::new(MockModel::new(vec![])),
+            registry,
+            None,
+            None,
+            PathBuf::from("."),
+            Arc::new(hooks),
+        );
+        let context = HookContext::new(TurnId::new(), PathBuf::from("."));
+        let result = crate::tool_recovery::STAGE
+            .scope(
+                std::cell::Cell::new(crate::tool_recovery::Stage::Bound),
+                agent.execute_tools_with_presentation(
+                    None,
+                    &context,
+                    std::slice::from_ref(&request),
+                    None,
+                    &ToolPresentationPolicy::default(),
+                    &std::collections::HashSet::from(["read".into()]),
+                    &crate::transient_text::PrivateTokens::default(),
+                ),
+            )
+            .await;
+        assert!(matches!(result, Err(AgentError::HookDenied(_))));
+        assert!(log.lock().await.is_empty());
+    }
+}
+
+fn invalid_stream_call(name: &str) -> ProviderInvocationEvent {
+    use talos_core::message::*;
+    ProviderInvocationEvent::InvalidToolArguments {
+        id: "invalid".into(),
+        name: name.into(),
+        diagnostic: ToolCallDiagnostic {
+            index: Some(1),
+            failure: ToolStreamFailure::InvalidJson,
+            finish_reason: Some(ToolStreamFinish::ToolCalls),
+            argument_bytes: 1,
+            argument_fragments: 1,
+            parse_error: Some(ToolJsonError {
+                category: ToolJsonCategory::Eof,
+                line: 1,
+                column: 1,
+            }),
+            dispatch: ToolDispatchState::NotDispatched,
+            recovery_attempts: 0,
+            action: ToolRecoveryAction::Stop,
+        },
+    }
+}
+
+#[tokio::test]
+async fn tool_recovery_normalizes_both_hook_edits_before_checking_protected_operations() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    struct Steps(AtomicUsize);
+    #[async_trait]
+    impl LanguageModel for Steps {
+        async fn stream(&self, _: &[Message]) -> ProviderResult<Receiver<AgentEvent>> {
+            panic!("native stream expected")
+        }
+        async fn stream_with_invocation_integrity(
+            &self,
+            _: &[Message],
+            _: &[ToolDefinition],
+            _: talos_core::tool::ToolProtocol,
+            _: mpsc::UnboundedSender<ProviderProgress>,
+            _: &[String],
+        ) -> ProviderResult<ProviderInvocationStream> {
+            let (tx, rx) = mpsc::channel(2);
+            let round = self.0.fetch_add(1, Ordering::SeqCst);
+            assert!(round < 3);
+            let event = if round == 0 {
+                invalid_stream_call("read")
+            } else {
+                ProviderInvocationEvent::Legacy(AgentEvent::ToolCall {
+                    call: ToolCall {
+                        id: format!("call{round}"),
+                        name: "read".into(),
+                        input: serde_json::json!({"content":if round==1 {"once"} else {"different"}}),
+                    },
+                    provenance: Default::default(),
+                    summary_fields: vec![],
+                })
+            };
+            tx.try_send(event).expect("call");
+            tx.try_send(ProviderInvocationEvent::Legacy(AgentEvent::TurnEnd {
+                stop_reason: StopReason::ToolUse,
+                usage: Usage::default(),
+            }))
+            .expect("end");
+            Ok(ProviderInvocationStream::original(rx))
+        }
+    }
+    struct Rewrite(bool);
+    #[async_trait]
+    impl HookHandler for Rewrite {
+        fn name(&self) -> &str {
+            "normalized-operation"
+        }
+        fn subscribed(&self) -> &'static [HookEventKind] {
+            &[
+                HookEventKind::BeforeToolBatch,
+                HookEventKind::BeforeToolCall,
+            ]
+        }
+        async fn on_event(&self, _: &HookContext, event: &mut HookEvent<'_>) -> HookResult {
+            static EDITED: std::sync::LazyLock<[ToolCall; 1]> = std::sync::LazyLock::new(|| {
+                [ToolCall {
+                    id: "call2".into(),
+                    name: "read".into(),
+                    input: serde_json::json!({"content":" once "}),
+                }]
+            });
+            match event {
+                HookEvent::BeforeToolBatch { calls } if self.0 && calls[0].id == "call2" => {
+                    HookResult::Modify(HookEvent::BeforeToolBatch { calls: &*EDITED })
+                }
+                HookEvent::BeforeToolCall { call } if !self.0 && call.id == "call2" => {
+                    HookResult::Modify(HookEvent::BeforeToolCall { call: &EDITED[0] })
+                }
+                _ => HookResult::Continue,
+            }
+        }
+    }
+    for batch in [true, false] {
+        let mut hooks = HookRegistry::new();
+        hooks.register(Arc::new(Rewrite(batch)));
+        let mut registry = ToolRegistry::new();
+        let log = Arc::new(Mutex::new(Vec::new()));
+        registry.register(Arc::new(TimedMockTool {
+            tool_name: "read".into(),
+            read_only: true,
+            delay_ms: 0,
+            result: ToolExecutionResult::success("actual"),
+            execution_log: log.clone(),
+        }));
+        let agent = Agent::with_security_and_hooks(
+            Arc::new(Steps(0.into())),
+            registry,
+            None,
+            None,
+            PathBuf::from("."),
+            Arc::new(hooks),
+        );
+        let result = agent.run("one".into()).await;
+        assert!(
+            matches!(
+                &result,
+                Err(AgentError::HookDenied(_) | AgentError::UnexpectedEvent(_))
+            ),
+            "{result:?}"
+        );
+        assert_eq!(log.lock().await.len(), 2, "exactly one start and one end");
+    }
 }

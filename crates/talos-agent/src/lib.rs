@@ -52,6 +52,7 @@ mod prepared_execution;
 mod process_tool;
 pub mod token;
 mod tool_output;
+mod tool_recovery;
 mod transient_text;
 
 use std::collections::HashMap;
@@ -906,6 +907,8 @@ impl Agent {
                 boundary_ack_tx,
             ),
         );
+        let run =
+            tool_recovery::STAGE.scope(std::cell::Cell::new(tool_recovery::Stage::Ordinary), run);
         let run = NOTEBOOK_TURN.scope((submission_id, original), run);
         let run = command_output::OUTPUTS
             .scope(command_output::Cache::new(self.command_output_storage), run);
@@ -973,6 +976,7 @@ impl Agent {
         let mut initial_plan = Some(initial_plan);
         // Recovery is bounded to one decision and one retry for a sealed request.
         // It cannot become a recursive model/tool loop.
+        let mut recovery = tool_recovery::Recovery::new(&self.execution_ledger, hook_ctx.turn_id);
         let mut protocol_recovery_attempts = 0u8;
         let mut protocol_override = None;
         let mut private_tokens = match private_replays.seed_tokens() {
@@ -1040,6 +1044,13 @@ impl Agent {
                     grant.permitted() && std::time::Instant::now() < expiry
                 })
             });
+            let correcting = recovery.pending();
+            if correcting && self.execution_ledger.unconfirmed(hook_ctx.turn_id) {
+                break (
+                    Err(recovery.verify(event_tx.as_ref())),
+                    TurnStatus::UnexpectedEvent,
+                );
+            }
             let requested_protocol = protocol_override.take().unwrap_or(self.tool_protocol);
             let scope_changed = desktop.as_ref().is_some_and(|turn| {
                 turn.refresh_schema(&mut active_tool_definitions, self.image_input_supported)
@@ -1091,6 +1102,16 @@ impl Agent {
                             observed.messages.push(Message::Multimodal {
                                 parts: vec![talos_core::message::ContentPart::Text { text }],
                             });
+                            observed.estimated_tokens = self.estimate_provider_request_tokens(
+                                &observed.messages,
+                                &observed.tool_definitions,
+                            );
+                        }
+                        if correcting {
+                            if let Err(error) = recovery.constrain(&mut observed, event_tx.as_ref())
+                            {
+                                break (Err(error), TurnStatus::UnexpectedEvent);
+                            }
                             observed.estimated_tokens = self.estimate_provider_request_tokens(
                                 &observed.messages,
                                 &observed.tool_definitions,
@@ -1184,6 +1205,9 @@ impl Agent {
                     TurnStatus::Denied,
                 );
             }
+            if correcting && let Err(error) = recovery.request(event_tx.as_ref()) {
+                break (Err(error), TurnStatus::UnexpectedEvent);
+            }
             let provider_request = self.provider.stream_with_replay_context(
                 &plan.messages,
                 &plan.tool_definitions,
@@ -1247,6 +1271,7 @@ impl Agent {
                         is_protocol_recovery_eligible(&sanitize_protocol_error(&error));
                     let mut recovery_retry = false;
                     if recovery_eligible
+                        && !correcting
                         && matches!(disposition, ProtocolFailureDisposition::HumanReview)
                         && protocol_recovery_attempts == 0
                     {
@@ -1297,6 +1322,8 @@ impl Agent {
                 }
             };
 
+            let mut rejected = Vec::new();
+            let mut terminal_diagnostic = false;
             let mut turn_tool_calls: Vec<PendingToolCall> = Vec::new();
             let mut original_calls = std::collections::HashMap::new();
             // Buffers belong to this provider attempt. A failed attempt must
@@ -1319,6 +1346,18 @@ impl Agent {
                         | ProviderInvocationEvent::ComputerToolCall { .. }
                 );
                 let event = match invocation_event {
+                    ProviderInvocationEvent::InvalidToolArguments {
+                        id,
+                        name,
+                        diagnostic,
+                    } => {
+                        rejected.push(tool_recovery::Rejection {
+                            id,
+                            name,
+                            diagnostic,
+                        });
+                        continue;
+                    }
                     ProviderInvocationEvent::TransientReplay(replay) => {
                         if turn_private_replay.is_some() || turn_reasoning_blocks.is_some() {
                             break 'turn_loop (
@@ -1374,6 +1413,10 @@ impl Agent {
                     }
                     ProviderInvocationEvent::Legacy(mut event) => {
                         match &mut event {
+                            AgentEvent::ToolCallDiagnostic { diagnostic } => {
+                                diagnostic.recovery_attempts = recovery.attempts;
+                                terminal_diagnostic = true;
+                            }
                             // Provider provenance is display metadata. Permission checks
                             // use the registered tool's own provenance.
                             AgentEvent::ToolCall { provenance, .. } => match provenance {
@@ -1391,6 +1434,11 @@ impl Agent {
                                     }
                                 }
                             },
+                            AgentEvent::ToolCallStarted { name }
+                                if !plan.tool_definitions.iter().any(|t| t.name == *name) =>
+                            {
+                                continue;
+                            }
                             AgentEvent::Error { message }
                             | AgentEvent::ToolCallStarted { name: message } => {
                                 *message = private_tokens.project(message);
@@ -1714,7 +1762,10 @@ impl Agent {
             if let Some(message) = stream_protocol_error {
                 let provider_error = ProviderError::InvalidResponse(message.clone());
                 let disposition = classify_protocol_failure(&provider_error);
-                let decision = if is_protocol_recovery_eligible(&message)
+                let decision = if !correcting
+                    && !terminal_diagnostic
+                    && rejected.is_empty()
+                    && is_protocol_recovery_eligible(&message)
                     && matches!(disposition, ProtocolFailureDisposition::HumanReview)
                     && protocol_recovery_attempts == 0
                 {
@@ -1764,6 +1815,37 @@ impl Agent {
                 );
             }
 
+            if let Err(error) = recovery.review(
+                &plan,
+                turn_stop_reason.as_ref(),
+                &turn_tool_calls,
+                rejected,
+                &messages[persist_start..],
+                event_tx.as_ref(),
+            ) {
+                break (Err(error), TurnStatus::UnexpectedEvent);
+            }
+            let bound_batch = recovery.pending();
+            if bound_batch && turn_private_replay.is_some() {
+                break (
+                    Err(recovery.rejected(event_tx.as_ref())),
+                    TurnStatus::Denied,
+                );
+            }
+            if bound_batch && !correcting {
+                if self.execution_ledger.unconfirmed(hook_ctx.turn_id) {
+                    break (
+                        Err(recovery.verify(event_tx.as_ref())),
+                        TurnStatus::UnexpectedEvent,
+                    );
+                }
+                // A failed-only response creates no synthetic assistant/tool pair.
+                if turn_tool_calls.is_empty() {
+                    continue 'turn_loop;
+                }
+                turn_text.clear();
+                turn_reasoning_blocks = None;
+            }
             if matches!(turn_stop_reason, Some(StopReason::ToolUse)) && turn_tool_calls.is_empty() {
                 break 'turn_loop (
                     Err(AgentError::UnexpectedEvent(
@@ -1876,6 +1958,11 @@ impl Agent {
                 Ok(HookOutcome::Continue(HookEvent::BeforeToolBatch { calls })) => {
                     if calls == projected_tool_calls.as_slice() {
                         proposed_tool_calls
+                    } else if bound_batch {
+                        break 'turn_loop (
+                            Err(recovery.rejected(event_tx.as_ref())),
+                            TurnStatus::Denied,
+                        );
                     } else if projected_tool_calls
                         .iter()
                         .chain(calls.iter())
@@ -1896,8 +1983,23 @@ impl Agent {
                             TurnStatus::Denied,
                         );
                     } else {
-                        calls.to_vec()
+                        let mut calls = calls.to_vec();
+                        if recovery.attempts != 0 {
+                            for call in &mut calls {
+                                call.input = permission_pipeline::normalize_permission_input(
+                                    &call.name,
+                                    std::mem::take(&mut call.input),
+                                );
+                            }
+                        }
+                        calls
                     }
+                }
+                Ok(HookOutcome::Skip(_)) if bound_batch => {
+                    break 'turn_loop (
+                        Err(recovery.rejected(event_tx.as_ref())),
+                        TurnStatus::Denied,
+                    );
                 }
                 Ok(HookOutcome::Skip(_)) => Vec::new(),
                 Ok(_) => proposed_tool_calls,
@@ -1947,6 +2049,11 @@ impl Agent {
                 repeat_keys.push(Some(key));
             }
 
+            if let Err(error) =
+                recovery.check_batch(&effective_tool_calls, &repeat_keys, event_tx.as_ref())
+            {
+                break (Err(error), TurnStatus::UnexpectedEvent);
+            }
             let cleaned_turn_text = talos_core::message::strip_tool_syntax(&turn_text);
             let reasoning = turn_reasoning_blocks
                 .take()
@@ -1993,8 +2100,12 @@ impl Agent {
             } else {
                 None
             };
+            let assistant_index = messages.len();
             messages.push(assistant_msg);
 
+            // ADR-051 applies to the whole response even when cancellation
+            // snapshots require processing its calls one at a time.
+            let read_image_quota = std::sync::atomic::AtomicUsize::new(0);
             let tool_results = if denied_desktop_batch {
                 let mut results = Vec::new();
                 for call in &effective_tool_calls {
@@ -2019,7 +2130,15 @@ impl Agent {
                     }
                 }
                 results
-            } else if !original_calls.is_empty() {
+            } else if bound_batch || !original_calls.is_empty() {
+                // Use the same ordered admission path for direct and UI recovery.
+                // Commit only closed call/result pairs. A cancelled approval
+                // must leave the preceding siblings available after reopen.
+                if bound_batch
+                    && let Message::Assistant { tool_calls, .. } = &mut messages[assistant_index]
+                {
+                    tool_calls.clear();
+                }
                 let user_intent = messages.iter().rev().find_map(|message| match message {
                     Message::User { content } => Some(content.clone()),
                     _ => None,
@@ -2028,7 +2147,7 @@ impl Agent {
                 let tx = event_tx.as_ref().unwrap_or(&silent_tx);
                 let mut results = Vec::new();
                 for call in &effective_tool_calls {
-                    if let Some((name, arguments)) = original_calls.remove(&call.id) {
+                    let outcome = if let Some((name, arguments)) = original_calls.remove(&call.id) {
                         let mut visible_call = call.clone();
                         private_tokens.project_value(&mut visible_call.input);
                         let _ =
@@ -2058,51 +2177,94 @@ impl Agent {
                         {
                             turn.revoke();
                         }
-                        let result = match self
-                            .observe_tool_result(
-                                &hook_ctx,
-                                call,
-                                output.output.result,
-                                &mut failures,
-                                Some(tx),
-                                &mut messages,
-                                &mut private_tokens,
-                                desktop.is_some() && call.name == "computer",
-                            )
-                            .await
-                        {
-                            Ok(result) => result,
-                            Err(error) => break 'turn_loop (Err(error), TurnStatus::Denied),
-                        };
-                        pending_continuation_parts.extend(output.output.next_provider_parts);
-                        pending_images.extend(output.images);
-                        results.push(result);
+                        self.observe_tool_result(
+                            &hook_ctx,
+                            call,
+                            output.output.result,
+                            &mut failures,
+                            Some(tx),
+                            &mut messages,
+                            &mut private_tokens,
+                            desktop.is_some() && call.name == "computer",
+                        )
+                        .await
+                        .map(|result| {
+                            pending_continuation_parts.extend(output.output.next_provider_parts);
+                            pending_images.extend(output.images);
+                            results.push(result);
+                        })
                     } else {
                         let pending = self.pending_calls_with_provenance(
                             std::slice::from_ref(call),
                             &turn_tool_calls,
                         );
-                        match self
-                            .execute_tools_for_ui_with_presentation(
-                                preparation.as_ref(),
-                                &hook_ctx,
-                                &pending,
-                                &mut failures,
-                                tx,
-                                &mut messages,
-                                user_intent.as_deref(),
-                                &active_tool_presentation_policy,
-                                &active_presented_tool_names,
-                                &mut private_tokens,
-                            )
-                            .await
-                        {
-                            Ok((result, parts)) => {
-                                results.extend(result);
-                                pending_continuation_parts.extend(parts);
-                            }
-                            Err(error) => break 'turn_loop (Err(error), TurnStatus::Denied),
+                        self.execute_tools_for_ui_with_presentation(
+                            preparation.as_ref(),
+                            &hook_ctx,
+                            &pending,
+                            &mut failures,
+                            tx,
+                            &mut messages,
+                            user_intent.as_deref(),
+                            &active_tool_presentation_policy,
+                            &active_presented_tool_names,
+                            &mut private_tokens,
+                            &read_image_quota,
+                        )
+                        .await
+                        .map(|(result, parts)| {
+                            results.extend(result);
+                            pending_continuation_parts.extend(parts);
+                        })
+                    };
+                    let withheld = match outcome {
+                        Ok(()) => None,
+                        Err(error) if !bound_batch => {
+                            break 'turn_loop (Err(error), TurnStatus::Denied);
                         }
+                        Err(error) => {
+                            // A hook may reject a receipt after dispatch. The
+                            // ledger alone determines whether a pair exists.
+                            let Some(result) = self
+                                .execution_ledger
+                                .withheld_receipt(hook_ctx.turn_id, call)
+                            else {
+                                break 'turn_loop (Err(error), TurnStatus::Denied);
+                            };
+                            messages.push(Message::Tool {
+                                result: result.clone(),
+                            });
+                            let _ = tx.send(AgentEvent::ToolResult {
+                                result,
+                                todo_presentation: None,
+                            });
+                            Some(AgentError::HookDenied(
+                                "tool receipt rejected. Check the recorded outcome before continuing.".into(),
+                            ))
+                        }
+                    };
+                    if bound_batch {
+                        if let Message::Assistant { tool_calls, .. } =
+                            &mut messages[assistant_index]
+                        {
+                            tool_calls.push(call.clone());
+                        }
+                        if let Some(snapshot_tx) = &snapshot_tx {
+                            let _ = snapshot_tx.send(self.persistence_snapshot(
+                                &messages[persist_start..],
+                                &private_tokens,
+                                Some(&private_replays),
+                            ));
+                        }
+                        if self.execution_ledger.unconfirmed(hook_ctx.turn_id) {
+                            break 'turn_loop (
+                                Err(recovery.verify(event_tx.as_ref())),
+                                TurnStatus::UnexpectedEvent,
+                            );
+                        }
+                    }
+                    if let Some(error) = withheld {
+                        break 'turn_loop (Err(error), TurnStatus::Denied);
                     }
                 }
                 results
@@ -2129,6 +2291,7 @@ impl Agent {
                         &active_tool_presentation_policy,
                         &active_presented_tool_names,
                         &mut private_tokens,
+                        &read_image_quota,
                     )
                     .await
                 {
@@ -2258,6 +2421,9 @@ impl Agent {
                     &private_tokens,
                     Some(&private_replays),
                 ));
+            }
+            if correcting {
+                recovery.accepted();
             }
             if let Some(boundary_tx) = &boundary_tx {
                 let (response, injected) = tokio::sync::oneshot::channel();
@@ -2471,6 +2637,7 @@ impl Agent {
             }
         };
 
+        recovery.report_unattempted(event_tx.as_ref());
         drop(desktop);
         let (result, final_status) = if let Some(error) = computer_error() {
             (Err(error), TurnStatus::Denied)

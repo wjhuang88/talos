@@ -285,8 +285,11 @@ impl AgentTool for Counter {
         )]
     }
 
-    async fn execute(&self, _: Value) -> ToolResult {
+    async fn execute(&self, input: Value) -> ToolResult {
         self.calls.fetch_add(1, Ordering::SeqCst);
+        if input["lose_reply"] == true {
+            return ToolResult::error("timeout waiting for response");
+        }
         ToolResult::success(format!("completed {}", self.name))
     }
 }
@@ -458,3 +461,6 @@ async fn failed_continuation_preserves_both_approved_results_without_replay() {
         }
     }
 }
+
+#[path = "openai_chat_tool_calls/recovery.rs"]
+mod recovery;
