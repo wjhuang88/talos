@@ -1,6 +1,6 @@
 # PROVIDER-003-F Vertex ADC integration
 
-**Status**: Review / Claimed (file-backed integration)
+**Status**: Complete / Closed
 **Source Issue**: #1539
 **Parent Epic**: PROVIDER-003 / #132
 **Selected Iteration**: [I424](../../iterations/I424-vertex-adc.md)
@@ -9,7 +9,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PROVIDER-003-F / #1539, existing Vertex ADC sources through shared leases and final admission |
@@ -17,10 +17,10 @@
 | Source Issue | #1539 |
 | Governance Claim PR | #1540 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Maintainer authorized F intake and preparation on 2026-12-27. Independent Agent governance review and CI #6317 passed on 019b87b20cb99ebaed18a058d9c256d7d93be388. The sole maintainer authorized parallel activation, governance merge and development. #1540 merged at 7b39d5ea24283287d72c2aebdb837ed9d587f8b2. Implementation merge requires separate authorization. |
-| Implementation PR | #1541 (draft) |
-| Last Updated | 2026-12-30 |
-| Handoff / Release Condition | Activate only on #1540 merge. Release after verified implementation and separate closeout, or record a blocker and handoff. |
+| Authorization Evidence | Maintainer authorized F intake and preparation on 2026-12-27. Independent Agent governance review and CI #6317 passed on 019b87b20cb99ebaed18a058d9c256d7d93be388. The sole maintainer authorized parallel activation, governance merge and development. #1540 merged at 7b39d5ea24283287d72c2aebdb837ed9d587f8b2. The sole maintainer separately authorized #1541 and I424 closeout on 2026-12-31 after independent review and CI #6536. |
+| Implementation PR | #1541 |
+| Last Updated | 2026-12-31 |
+| Handoff / Release Condition | Close #1539 when the verified closeout reaches main. Parent #132 remains open. No release. |
 
 The proposed claim and activation take effect only when [#1540](https://github.com/wjhuang88/talos/pull/1540) merges. No implementation branch before then.
 
@@ -117,3 +117,26 @@ closure after the disclosure callback. Ephemeral images use zero retry credits.
 Local pre-sync CLI provider and transition checks passed (18 tests). Desktop
 feature validation and final cross-platform acceptance require exact-head CI.
 Keep the PR in review. No live Google calls or implementation merge authorized.
+
+## Verified merge (2026-12-31)
+
+Completion Commit: ee5a8194adac529f0a7bfec73f0aadbd33a9317a
+
+[Implementation #1541](https://github.com/wjhuang88/talos/pull/1541) merged the reviewed
+head `7bc3183ceb829eb4fc536b4b9037c46d1c42eec9`. The resulting tree matched
+the local trial merge against `658ca8c8`. This decision supersedes earlier draft
+and pending authorization notes. Independent read-only Agent review found no
+blockers. Additional per-field destination substitution tests remain a suggestion.
+
+[CI #6536](https://github.com/wjhuang88/talos/actions/runs/52873487722) passed
+17 jobs with testkit skipped. Desktop ran the owner shutdown test on Linux
+(137 passed), macOS (137) and Windows (131). macOS preflight passed the CLI
+shutdown test and the plugin assertion that failed in #6520. The cause of
+that earlier plugin failure remains unknown.
+
+File-backed Vertex ADC uses shared leases and final request admission.
+Image revocation during exchange or after bearer attachment produced zero
+inference requests in synthetic tests. CLI and Desktop await configured owner
+shutdown. Metadata remains separately opt-in at its fixed link-local endpoint.
+No live Google calls, new credential sources or D/E/G activation. The parent
+#132 remains open.

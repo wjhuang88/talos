@@ -238,4 +238,4 @@ Complete / Closed. ADR-108 and its threat model merged in #1020 (2dcbfb6090aaae3
 
 ## Vertex ADC integration (I424)
 
-[PROVIDER-003-F](PROVIDER-003-F-vertex-adc.md) / [I424](../../iterations/I424-vertex-adc.md) / [#1539](https://github.com/wjhuang88/talos/issues/1539) — In Progress / Claimed and Active only on merge of #1540. Vertex ADC through B/C. Parent #132 stays open.
+[PROVIDER-003-F](PROVIDER-003-F-vertex-adc.md) / [I424](../../iterations/I424-vertex-adc.md) / [#1539](https://github.com/wjhuang88/talos/issues/1539) — Complete / Closed. #1541 merged at `ee5a8194` after CI #6536. File ADC uses shared leases and final admission. Metadata remains opt-in. Parent #132 stays open.

@@ -756,4 +756,4 @@ A–F complete for #670. Implementation #1205 (`e3e2b32b9`) and tests #1206 (`dd
 
 ## Vertex ADC integration (I424)
 
-[PROVIDER-003-F](backlog/active/PROVIDER-003-F-vertex-adc.md) / [I424](iterations/I424-vertex-adc.md) / [#1539](https://github.com/wjhuang88/talos/issues/1539) — In Progress / Claimed and Active only on merge of #1540. Vertex ADC through B/C. Parent #132 stays open.
+[PROVIDER-003-F](backlog/active/PROVIDER-003-F-vertex-adc.md) / [I424](iterations/I424-vertex-adc.md) / [#1539](https://github.com/wjhuang88/talos/issues/1539) — Complete / Closed. #1541 merged at `ee5a8194` after CI #6536. File ADC uses shared leases and final admission. Metadata remains opt-in. Parent #132 stays open.
