@@ -6,6 +6,9 @@ use wasmparser::{Parser, Payload};
 #[path = "../../../../tests/fixtures/search-contract/mod.rs"]
 mod contract;
 
+#[path = "search_bridge.rs"]
+mod bridge;
+
 const SECOND: Duration = Duration::from_secs(1);
 const FUEL: u64 = 100_000;
 // A store-local marker proves guest entry even when a trap interrupts fuel accounting.
@@ -217,6 +220,26 @@ fn cancellation_stops_only_its_own_store_and_releases_worker() {
     let fuel = 10_000_000_000;
     let mut inv =
         Invocation::new(&busy, fuel, SECOND * 3, Some(&token)).expect("cancellable invocation");
+    let trigger = cancel_on_entry(&mut inv, &rt, token);
+    let error = call(&mut inv).expect_err("cancellation interrupt");
+    trigger.join().expect("trigger worker");
+    assert!(matches!(
+        WasmRequestError::from_guest(error, SECOND * 3),
+        WasmRequestError::Cancelled
+    ));
+    assert_entered(&mut inv);
+    drop(inv);
+    assert_eq!(call(&mut sibling).expect("unaffected sibling"), 42);
+    sibling.check_limits().expect("sibling deadline");
+    drop(sibling);
+    assert_eq!(Arc::strong_count(&rt.engine), baseline);
+}
+
+fn cancel_on_entry(
+    inv: &mut Invocation,
+    rt: &WasmRuntime,
+    token: CancellationToken,
+) -> thread::JoinHandle<()> {
     // Only the store callback can read the marker safely during execution.
     // Delegate every tick to the original limits and stop manual ticks before cancelling.
     let memory = inv
@@ -237,7 +260,7 @@ fn cancellation_stops_only_its_own_store_and_releases_worker() {
         decision
     });
     let engine = rt.engine.clone();
-    let trigger = thread::spawn(move || {
+    thread::spawn(move || {
         let until = Instant::now() + SECOND * 2;
         loop {
             assert!(Instant::now() < until, "guest entry timed out");
@@ -248,17 +271,5 @@ fn cancellation_stops_only_its_own_store_and_releases_worker() {
             }
         }
         token.cancel();
-    });
-    let error = call(&mut inv).expect_err("cancellation interrupt");
-    trigger.join().expect("trigger worker");
-    assert!(matches!(
-        WasmRequestError::from_guest(error, SECOND * 3),
-        WasmRequestError::Cancelled
-    ));
-    assert_entered(&mut inv);
-    drop(inv);
-    assert_eq!(call(&mut sibling).expect("unaffected sibling"), 42);
-    sibling.check_limits().expect("sibling deadline");
-    drop(sibling);
-    assert_eq!(Arc::strong_count(&rt.engine), baseline);
+    })
 }
