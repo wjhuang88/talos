@@ -81,8 +81,19 @@ fn computer_diagnostics_and_help_announce_only_matching_entry_points() {
     }
     assert_eq!(
         message.contains("/computer actions SHA256 PATH"),
-        target == Some("x86_64-pc-windows-msvc")
+        target.is_some()
     );
+    if cfg!(unix) && target.is_some() {
+        assert!(
+            message.contains("semantic controls only")
+                && message.contains("No screenshots or gestures.")
+        );
+        assert_eq!(
+            message.contains("static musl build"),
+            cfg!(target_os = "linux")
+        );
+        assert!(!message.contains("Capture and sharing"));
+    }
     assert_eq!(
         message.contains("AT-SPI download"),
         matches!(

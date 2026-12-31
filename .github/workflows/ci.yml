@@ -18,6 +18,7 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  COMPUTER_ACTION_SOURCE: 'f2025b7961374c9bd2f7a883ad4247377199cdaf'
 
 jobs:
   governance:
@@ -276,6 +277,20 @@ jobs:
           CARGO_TERM_COLOR: never
           COMPUTER_TARGET: ${{ matrix.target }}
         run: python -B scripts/accept_computer_host.py
+      - uses: actions/checkout@v4
+        if: runner.os == 'macOS'
+        with:
+          repository: wjhuang88/talos-plugins
+          ref: ${{ env.COMPUTER_ACTION_SOURCE }}
+          persist-credentials: false
+          path: target/computer-actions
+      - name: Check a local 0.2.0 task without desktop access
+        if: runner.os == 'macOS'
+        env:
+          COMPUTER_TARGET: ${{ matrix.target }}
+          SOURCE: ${{ env.COMPUTER_ACTION_SOURCE }}
+          CARGO_TERM_COLOR: never
+        run: python -B scripts/accept_computer_host.py --actions
 
   computer-linux:
     name: Computer download (${{ matrix.target }})
@@ -371,6 +386,17 @@ jobs:
                          close_fds=True, stdin=subprocess.DEVNULL, timeout=90)
           PY
           grep -F "PASS $(uname -m)-unknown-linux-gnu selected $COMPUTER_TARGET " "$RUNNER_TEMP/computer-gnu.log"
+      - uses: actions/checkout@v4
+        with:
+          repository: wjhuang88/talos-plugins
+          ref: ${{ env.COMPUTER_ACTION_SOURCE }}
+          persist-credentials: false
+          path: target/computer-actions
+      - name: Check a local 0.2.0 task without desktop access
+        env:
+          SOURCE: ${{ env.COMPUTER_ACTION_SOURCE }}
+          CARGO_TERM_COLOR: never
+        run: dbus-run-session -- python -B scripts/accept_computer_host.py --actions
 
   language-consumers:
     name: Linux language bundle host checks

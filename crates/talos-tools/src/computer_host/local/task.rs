@@ -149,6 +149,7 @@ struct Session {
     package: PathBuf,
     digest: String,
     package_target: ComputerPackageTarget,
+    verified_target: &'static str,
     events: mpsc::Sender<ComputerEvent>,
     owner: OnceLock<uuid::Uuid>,
     sealed: CancellationToken,
@@ -225,15 +226,23 @@ impl ComputerTasks {
         })
     }
 
-    /// Explicitly select an independently trusted local Windows x64 MSVC
-    /// 0.2.0 action package. See [Self::setup] for the trust requirements.
-    /// Handle all private action events. Setup grants no app or image access.
+    /// Select a trusted local 0.2.0 action package. On Linux GNU or musl this
+    /// explicitly selects a same-CPU static musl executable. macOS requires a
+    /// matching native executable. Both offer semantic controls only. Windows
+    /// x64 MSVC also supports separately approved visual operations.
+    /// See [Self::setup] for trust requirements. Handle all private action
+    /// events. Setup grants no application or image access.
     pub async fn setup_actions(
         home: &Path,
         package: PathBuf,
         digest: String,
     ) -> Result<(Self, mpsc::Receiver<ComputerEvent>), SelectionError> {
-        Self::setup_for(home, package, digest, ComputerPackageTarget::WindowsActions).await
+        let target = if cfg!(windows) {
+            ComputerPackageTarget::WindowsActions
+        } else {
+            ComputerPackageTarget::UnixActions
+        };
+        Self::setup_for(home, package, digest, target).await
     }
 
     /// Require an exact match for the host platform, including its ABI.
@@ -253,7 +262,8 @@ impl ComputerTasks {
     /// conditions as [Self::setup]. Every application binding rechecks the
     /// file against this target and digest before asking for access.
     ///
-    /// [ComputerPackageTarget::WindowsActions] is equivalent to [Self::setup_actions].
+    /// [Self::setup_actions] selects [ComputerPackageTarget::WindowsActions]
+    /// on Windows or [ComputerPackageTarget::UnixActions] on Linux and macOS.
     /// On Linux GNU x86_64 and aarch64, [ComputerPackageTarget::StaticMusl]
     /// selects a separate static musl helper for the same CPU. Never delegate
     /// this choice to the model or infer it from the package. Setup grants
@@ -267,13 +277,16 @@ impl ComputerTasks {
         if Profile::lock(home)?.pending()? {
             return Err(SelectionError::Pending);
         }
-        super::check_package(package.clone(), digest.clone(), package_target).await?;
+        let verified_target = super::check_package(package.clone(), digest.clone(), package_target)
+            .await?
+            .package_target;
         let (events, requests) = mpsc::channel(16);
         let tool = Self(Arc::new(Session {
             home: home.to_owned(),
             package,
             digest,
             package_target,
+            verified_target,
             events,
             owner: OnceLock::new(),
             sealed: CancellationToken::new(),
@@ -283,6 +296,12 @@ impl ComputerTasks {
             pending: CancellationToken::new(),
         }));
         Ok((tool, requests))
+    }
+
+    /// Verified helper target for local operator review. This can differ
+    /// from the host build on Linux GNU.
+    pub fn package_target(&self) -> &'static str {
+        self.0.verified_target
     }
 
     /// True only for an explicitly selected action package.
@@ -383,7 +402,7 @@ impl AgentTool for ComputerTasks {
     fn computer_access_schema(&self, image_input: bool) -> Option<serde_json::Value> {
         self.0
             .actions()
-            .then(|| Self::action_schema(None, image_input))
+            .then(|| Self::action_schema(None, image_input && self.0.supports_vision()))
     }
 
     fn requires_original_invocation(&self) -> bool {
@@ -494,6 +513,7 @@ impl ComputerTask for Task {
         if !self.session.actions() {
             return None;
         }
+        let image_input = image_input && self.session.supports_vision();
         // A prepared or authorized call owns this lock until its receipt is
         // applied. Revoke its task and every outstanding grant synchronously
         // if we cannot retire the visual binding in place.
@@ -559,6 +579,9 @@ impl ComputerTask for Task {
                     ComputerActionIntent::InspectWithVision => (Scope::Inspect, true),
                     _ => return Err(Error::Denied),
                 };
+                if visual && !self.session.supports_vision() {
+                    return Err(Error::Denied);
+                }
                 Request::Access {
                     application: access.application,
                     scope,
@@ -717,6 +740,10 @@ impl AuthorizedToolInvocation for Dispatch {
 
 impl Session {
     fn actions(&self) -> bool {
+        self.package_target.is_actions()
+    }
+
+    fn supports_vision(&self) -> bool {
         self.package_target == ComputerPackageTarget::WindowsActions
     }
 
@@ -803,14 +830,13 @@ impl Task {
         drop(apps);
         // Re-verify the file and retain the selected process and profile
         // during review. This constructs no peer and grants no access.
-        let actions = session.actions().then(|| Arc::new(Actions::new(scope)));
         let selected = match LocalComputer::select_profile(
             &session.home,
             session.package.clone(),
             session.digest.clone(),
             app.clone(),
             session.package_target,
-            actions.clone(),
+            session.actions().then_some(scope),
         )
         .await
         {
@@ -830,6 +856,7 @@ impl Task {
                 return Err(Error::Denied);
             }
         };
+        let actions = selected.0.target.actions.clone();
         tokio::select! {
             biased;
             () = selected.revoked() => {

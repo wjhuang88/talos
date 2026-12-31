@@ -253,14 +253,29 @@ pub enum ComputerPackageTarget {
     /// Explicit 0.2.0 action profile for local Windows x64 MSVC tasks (ADR-169).
     /// This build cannot be substituted for the legacy session package.
     WindowsActions,
+    /// Explicit semantic-only 0.2.0 task package (ADR-176). Linux GNU and
+    /// musl hosts both require static musl. macOS requires a native build.
+    /// Always require the same CPU. There is no fallback or download.
+    UnixActions,
 }
 
 impl ComputerPackageTarget {
+    /// Whether this selector requires the task-only 0.2.0 action profile.
+    pub fn is_actions(self) -> bool {
+        matches!(self, Self::WindowsActions | Self::UnixActions)
+    }
+
     fn resolve(self, host: Platform) -> Option<Platform> {
         match (self, host) {
             (Self::Host, _) => Some(host),
             (Self::WindowsActions, ("windows", "x86_64", "msvc", _)) => Some(host),
-            (Self::StaticMusl, ("linux", arch @ ("x86_64" | "aarch64"), "gnu", _))
+            (Self::UnixActions, ("macos", "x86_64" | "aarch64", "", _))
+                if cfg!(all(target_pointer_width = "64", target_endian = "little")) =>
+            {
+                Some(host)
+            }
+            (Self::UnixActions, ("linux", arch @ ("x86_64" | "aarch64"), "gnu" | "musl", _))
+            | (Self::StaticMusl, ("linux", arch @ ("x86_64" | "aarch64"), "gnu", _))
                 if cfg!(all(target_pointer_width = "64", target_endian = "little")) =>
             {
                 computer_platform("linux", arch, "musl")
@@ -369,8 +384,13 @@ fn read_selected(
         }
         .ok_or_else(|| ArchiveError::unsupported(format!("unsupported {name} package target")))?;
         let check_image = match helper {
+            LocalHelper::Computer(ComputerPackageTarget::UnixActions) if platform.0 == "linux" => {
+                executable::static_musl
+            }
             LocalHelper::Computer(
-                ComputerPackageTarget::Host | ComputerPackageTarget::WindowsActions,
+                ComputerPackageTarget::Host
+                | ComputerPackageTarget::WindowsActions
+                | ComputerPackageTarget::UnixActions,
             ) => executable::matches,
             LocalHelper::Computer(ComputerPackageTarget::StaticMusl) | LocalHelper::Browser => {
                 executable::static_musl
@@ -400,7 +420,7 @@ fn read_selected(
             return Err(invalid());
         };
         let bundle_version = match helper {
-            LocalHelper::Computer(ComputerPackageTarget::WindowsActions) => "0.2.0",
+            LocalHelper::Computer(target) if target.is_actions() => "0.2.0",
             _ => "0.1.0",
         };
         if manifest.bundle.id != id

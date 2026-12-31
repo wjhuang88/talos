@@ -11,6 +11,7 @@ fn setup() -> (ComputerTasks, mpsc::Receiver<ComputerEvent>) {
         package: PathBuf::new(),
         digest: String::new(),
         package_target: ComputerPackageTarget::Host,
+        verified_target: "fixture",
         events,
         owner: OnceLock::new(),
         sealed: CancellationToken::new(),
@@ -80,6 +81,41 @@ fn model_cannot_choose_the_package_target() {
     assert!(matches!(task.clone().prepare(request), Err(Error::Denied)));
     assert!(task.revoked());
     assert!(events.try_recv().is_err());
+}
+
+#[test]
+fn unix_actions_never_offer_or_downgrade_a_visual_access_request() {
+    for intent in [
+        "act_with_vision",
+        "inspect_with_vision",
+        "act",
+        "inspect",
+        "replace",
+    ] {
+        let (mut host, mut events) = setup();
+        Arc::get_mut(&mut host.0).expect("new").package_target = ComputerPackageTarget::UnixActions;
+        assert!(host.actions_enabled());
+        let task = host.begin_computer_task(Uuid::new_v4()).expect("task");
+        for schema in [
+            host.computer_access_schema(true),
+            task.parameters_for_model(true),
+        ] {
+            assert_eq!(
+                schema.expect("actions")["properties"]["intent"]["enum"],
+                serde_json::json!(["inspect", "replace", "act"])
+            );
+        }
+        let request = serde_json::json!({"application":"Example","intent":intent});
+        let result = task.clone().prepare(request.to_string().as_bytes());
+        if intent.ends_with("_with_vision") {
+            assert!(matches!(result, Err(Error::Denied)));
+            assert!(task.revoked());
+        } else {
+            assert!(result.is_ok());
+            assert!(!task.revoked());
+        }
+        assert!(events.try_recv().is_err());
+    }
 }
 
 #[test]
@@ -338,7 +374,10 @@ async fn failed_cleanup_is_sticky_and_pending_requires_explicit_recovery() {
 }
 
 fn action_policy(host: &ComputerTasks, window: &WindowRef, images: bool) -> Policy {
-    let actions = Arc::new(Actions::new(Scope::Act));
+    let actions = Arc::new(Actions::new(
+        Scope::Act,
+        ComputerPackageTarget::WindowsActions,
+    ));
     for (op, reply) in [
         (
             Op::Capabilities {},

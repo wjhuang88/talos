@@ -409,6 +409,72 @@ fn only_linux_gnu_can_request_the_same_cpu_static_musl_package() {
 }
 
 #[test]
+fn unix_actions_select_the_local_cpu_and_only_the_approved_abi() {
+    use ComputerPackageTarget::{UnixActions, WindowsActions};
+
+    for &host in PLATFORMS {
+        let eligible = cfg!(all(target_pointer_width = "64", target_endian = "little"));
+        let expected = match host.3 {
+            "x86_64-unknown-linux-gnu" | "x86_64-unknown-linux-musl" => Some(PLATFORMS[2]),
+            "aarch64-unknown-linux-gnu" | "aarch64-unknown-linux-musl" => Some(PLATFORMS[3]),
+            "aarch64-apple-darwin" | "x86_64-apple-darwin" => Some(host),
+            _ => None,
+        };
+        assert_eq!(UnixActions.resolve(host), expected.filter(|_| eligible));
+        assert_eq!(
+            WindowsActions.resolve(host),
+            (host.3 == "x86_64-pc-windows-msvc").then_some(host)
+        );
+    }
+}
+
+#[test]
+fn unix_action_package_requires_its_own_digest_version_and_image() {
+    use ComputerPackageTarget::{Host, StaticMusl, UnixActions, WindowsActions};
+    let Some(host) = build_platform() else { return };
+    let Some(target) = UnixActions.resolve(host) else {
+        return;
+    };
+    let dir = tempfile::tempdir().expect("test profile");
+    let path = dir.path().join("actions.tbnd");
+    let publish = |platform, binary: &[u8], version: &str| {
+        let (manifest, contents) = computer_fixture(platform, binary);
+        let bytes = tbnd(&manifest.replace("0.1.0", version), &contents);
+        std::fs::write(&path, &bytes).expect("local fixture");
+        format!("{:x}", Sha256::digest(&bytes))
+    };
+    let read = |hash: &str, selector| read_computer_package_for(&path, hash, selector, || false);
+    let mut binary = if target.0 == "linux" {
+        static_pie(target)
+    } else {
+        image(target)
+    };
+    for version in ["0.1.0", "0.2.1"] {
+        assert!(read(&publish(target, &binary, version), UnixActions).is_err());
+    }
+    let hash = publish(target, &binary, "0.2.0");
+    for selector in [Host, StaticMusl, WindowsActions] {
+        assert!(read(&hash, selector).is_err());
+    }
+    assert!(read(&"0".repeat(64), UnixActions).is_err());
+    let selected = read(&hash, UnixActions).expect("local actions");
+    assert_eq!(selected.executable, binary);
+    assert_eq!(selected.host_target, host.3);
+    assert_eq!(selected.package_target, target.3);
+    for &other in PLATFORMS {
+        if other != target {
+            assert!(read(&publish(other, &image(other), "0.2.0"), UnixActions).is_err());
+        }
+    }
+    if target.0 == "linux" {
+        binary[208] = 1; // DT_NEEDED, even with no PT_INTERP.
+        let hash = publish(target, &binary, "0.2.0");
+        assert!(inspect_native(&path, target.3, || false).is_ok());
+        assert!(read(&hash, UnixActions).is_err());
+    }
+}
+
+#[test]
 fn static_musl_checks_the_executable_on_both_architectures() {
     use object::elf;
     for (platform, other) in [(PLATFORMS[2], PLATFORMS[3]), (PLATFORMS[3], PLATFORMS[2])] {

@@ -33,7 +33,7 @@ const EXPECTED: [u64; 16] = [
     0x3e0f235a61adfccc,
     0x4679f77d3995a944,
     0x4bff16d74aaa2319,
-    0xac8c9829c71c59fe,
+    0x3a6fa4cd18dd1d2a,
     0x2c291d444f34e8cd,
     0x2eabd25dfcb31474,
 ];

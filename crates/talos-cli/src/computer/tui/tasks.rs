@@ -57,13 +57,19 @@ impl SessionUi {
                     ComputerActionScope::Replace => {
                         "Ask before each complete replacement of an editable value."
                     }
+                    ComputerActionScope::Act if cfg!(unix) => "Ask before each button invocation.",
                     ComputerActionScope::Act => {
                         "Ask before each control invocation, click, scroll, key or insertion."
                     }
                     _ => return None,
                 };
+                let capture = if cfg!(unix) {
+                    "No screenshots or gestures."
+                } else {
+                    "Screenshots require two additional decisions."
+                };
                 let review = format!(
-                    "{}\nAllow this task to inspect this isolated app and share eligible control labels and state with the current model?\n{scope}\nUp to 10 minutes. Only use synthetic content. Screenshots require two additional decisions. Check the process independently. Esc declines.",
+                    "{}\nAllow this task to inspect this isolated app and share eligible control labels and state with the current model?\n{scope}\nUp to 10 minutes. Only use synthetic content. {capture} Check the process independently. Esc declines.",
                     identity(&target)
                 );
                 self.operations

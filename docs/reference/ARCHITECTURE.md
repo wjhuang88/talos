@@ -240,6 +240,15 @@ revocable authority after encoding and suppresses automatic retries.
 The [SDK](RUNTIME-SDK-CONTRACT.md#window-actions-for-a-task) and TUI
 share the same private decisions and cleanup owner.
 
+[ADR-176](../decisions/176-unix-computer-actions.md) extends the same
+task path to [Linux and macOS](COMPUTER.md#semantic-actions-on-linux-and-macos).
+The explicit Unix action selector requires a same-CPU static musl
+executable on Linux or a matching native macOS build. After approval
+the supervised helper receives `--actions PID` and must return the
+seven semantic capabilities in order. The package profile restricts
+both access requests and negotiation, so image support cannot enable
+visual tools. Manual selection and 0.1.0 keep `--session PID`.
+
 ### MCP Session Boundary
 
 `talos-mcp` owns transport, dispatch, Talos-owned MCP DTOs, startup discovery, and remote tool

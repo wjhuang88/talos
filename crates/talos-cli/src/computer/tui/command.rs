@@ -15,7 +15,7 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 
-const USAGE: &str = "Use /computer setup for ordinary chat or /computer enable to select manually.\nFor Windows x64 actions use /computer actions SHA256 PATH.\nFor a trusted local build append SHA256 /absolute/file.tbnd.\n/computer status, /computer stop or /computer disable";
+const USAGE: &str = "Use /computer setup for ordinary chat or /computer enable to select manually.\nFor local 0.2.0 actions use /computer actions SHA256 PATH.\nFor a trusted local build append SHA256 /absolute/file.tbnd.\n/computer status, /computer stop or /computer disable";
 type Sender = mpsc::Sender<SessionOp>;
 
 fn platform() -> Result<&'static str> {
@@ -187,12 +187,10 @@ impl Dialog {
     async fn select(&self, choice: &str, mode: &str) -> Result<String> {
         let tasks = mode != "enable";
         let actions = mode == "actions";
-        if actions {
-            ensure!(
-                platform()? == "x86_64-pc-windows-msvc" && !choice.is_empty(),
-                "Use /computer actions SHA256 PATH with a trusted, local Windows x64 MSVC 0.2.0 package."
-            );
-        }
+        ensure!(
+            !actions || !choice.is_empty(),
+            "Use /computer actions SHA256 PATH with a trusted local 0.2.0 package. Run talos diagnostics computer for the required build."
+        );
         let home = dirs::home_dir().context("Computer needs a local profile.")?;
         let platform = platform()?;
         let (file, digest, source) = match choice {
@@ -223,12 +221,14 @@ impl Dialog {
             }
         };
         if tasks {
-            let profile = if actions {
+            let profile = if actions && cfg!(unix) {
+                "Semantic actions (0.2.0)"
+            } else if actions {
                 "Window actions (0.2.0)"
             } else {
                 "Task requests (0.1.0)"
             };
-            let info = format!(
+            let mut info = format!(
                 "{profile} in this conversation\n{source}\nTarget {platform}\nFile {file:?}\nSHA-256 {digest}"
             );
             let (tool, requests) = if actions {
@@ -236,9 +236,17 @@ impl Dialog {
             } else {
                 ComputerTasks::setup(&home, file, digest).await?
             };
+            if platform != tool.package_target() {
+                info.push_str(&format!("\nHelper {} (static musl)", tool.package_target()));
+            }
             let prompt = if actions {
+                let limits = if cfg!(unix) {
+                    "Each invocation or complete replacement needs approval. No screenshots or gestures."
+                } else {
+                    "Capture, model disclosure and each action require separate decisions. Use a separate review surface. Local input can invalidate the target."
+                };
                 format!(
-                    "{info}\nSet up native Computer 0.2.0 actions for an isolated test app? This code runs with your privileges. Verify the publisher independently. Setup grants no app access. Control labels can reach the model after app approval. Capture, model disclosure and each action require separate decisions. Use a separate review surface. Local input can invalidate the target."
+                    "{info}\nSet up native Computer 0.2.0 actions for an isolated test app? This code runs with your privileges. Verify the publisher independently. Setup grants no app access. Control labels can reach the model after app approval. {limits}"
                 )
             } else {
                 format!(
@@ -250,7 +258,14 @@ impl Dialog {
             self.binding
                 .setup(tool, requests, info, self.ui.clone(), deadline)?;
             if actions {
-                return Ok("Computer actions ready for an isolated test app. Esc to chat. Request a control by name. For a custom region request window observation. /computer stop withdraws the task. /computer disable removes setup.".into());
+                let usage = if cfg!(unix) {
+                    "Ask to inspect controls, invoke a named button or replace the only editable value."
+                } else {
+                    "Request a control by name. For a custom region request window observation."
+                };
+                return Ok(format!(
+                    "Computer actions ready for an isolated test app. Esc to chat. {usage} /computer stop withdraws the task. /computer disable removes setup."
+                ));
             }
             return Ok("Computer task requests ready. Esc to chat.\nAsk to inspect an open app or replace its only editable value.\nEsc during a task stops it. /computer disable removes setup.".into());
         }
