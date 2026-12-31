@@ -6,6 +6,7 @@ use anyhow::Result;
 use async_trait::async_trait;
 use serde_json::Value;
 mod api_surface;
+mod automation;
 #[cfg(feature = "local-storage")]
 mod local_storage;
 mod network;
@@ -456,6 +457,12 @@ async fn check_language_opt_in() -> Result<()> {
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    match std::env::args().nth(1).as_deref() {
+        Some("--automation-trace") => return automation::verify().await,
+        Some("--trace-writer") => return automation::child(true).await,
+        Some("--trace-reader") => return automation::child(false).await,
+        _ => {}
+    }
     #[cfg(feature = "managed-languages")]
     check_language_opt_in().await?;
     #[cfg(feature = "bundle-discovery")]
@@ -465,6 +472,7 @@ async fn main() -> Result<()> {
 }
 
 async fn run() -> Result<()> {
+    automation::verify().await?;
     api_surface::verify();
     verify_legacy_content_surface();
     verify_ephemeral_default_refusal().await?;
