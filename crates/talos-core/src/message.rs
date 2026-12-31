@@ -2,6 +2,9 @@
 
 use serde::{Deserialize, Serialize};
 
+mod tool_stream;
+pub use tool_stream::*;
+
 use crate::provider::ProviderProgress;
 use crate::tool::ToolProvenance;
 
@@ -334,6 +337,11 @@ pub enum AgentEvent {
     ProviderProgress {
         /// Provider-owned progress facts. This event is never a transcript message.
         progress: ProviderProgress,
+    },
+    /// Transient, content-free streamed tool failure and recovery evidence.
+    ToolCallDiagnostic {
+        /// Provider observations and the agent's disposition.
+        diagnostic: ToolCallDiagnostic,
     },
     /// A text delta was received from the provider.
     TextDelta {

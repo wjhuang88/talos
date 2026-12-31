@@ -52,6 +52,7 @@ mod prepared_execution;
 mod process_tool;
 pub mod token;
 mod tool_output;
+mod tool_recovery;
 mod transient_text;
 
 use std::collections::HashMap;
@@ -906,6 +907,7 @@ impl Agent {
                 boundary_ack_tx,
             ),
         );
+        let run = tool_recovery::BOUND_BATCH.scope(std::cell::Cell::new(false), run);
         let run = NOTEBOOK_TURN.scope((submission_id, original), run);
         let run = command_output::OUTPUTS
             .scope(command_output::Cache::new(self.command_output_storage), run);
@@ -973,6 +975,7 @@ impl Agent {
         let mut initial_plan = Some(initial_plan);
         // Recovery is bounded to one decision and one retry for a sealed request.
         // It cannot become a recursive model/tool loop.
+        let mut recovery = tool_recovery::Recovery::new(&self.execution_ledger, hook_ctx.turn_id);
         let mut protocol_recovery_attempts = 0u8;
         let mut protocol_override = None;
         let mut private_tokens = match private_replays.seed_tokens() {
@@ -1040,6 +1043,13 @@ impl Agent {
                     grant.permitted() && std::time::Instant::now() < expiry
                 })
             });
+            let correcting = recovery.pending();
+            if correcting && self.execution_ledger.unconfirmed(hook_ctx.turn_id) {
+                break (
+                    Err(recovery.verify(event_tx.as_ref())),
+                    TurnStatus::UnexpectedEvent,
+                );
+            }
             let requested_protocol = protocol_override.take().unwrap_or(self.tool_protocol);
             let scope_changed = desktop.as_ref().is_some_and(|turn| {
                 turn.refresh_schema(&mut active_tool_definitions, self.image_input_supported)
@@ -1091,6 +1101,16 @@ impl Agent {
                             observed.messages.push(Message::Multimodal {
                                 parts: vec![talos_core::message::ContentPart::Text { text }],
                             });
+                            observed.estimated_tokens = self.estimate_provider_request_tokens(
+                                &observed.messages,
+                                &observed.tool_definitions,
+                            );
+                        }
+                        if correcting {
+                            if let Err(error) = recovery.constrain(&mut observed, event_tx.as_ref())
+                            {
+                                break (Err(error), TurnStatus::UnexpectedEvent);
+                            }
                             observed.estimated_tokens = self.estimate_provider_request_tokens(
                                 &observed.messages,
                                 &observed.tool_definitions,
@@ -1184,6 +1204,9 @@ impl Agent {
                     TurnStatus::Denied,
                 );
             }
+            if correcting && let Err(error) = recovery.request(event_tx.as_ref()) {
+                break (Err(error), TurnStatus::UnexpectedEvent);
+            }
             let provider_request = self.provider.stream_with_replay_context(
                 &plan.messages,
                 &plan.tool_definitions,
@@ -1247,6 +1270,7 @@ impl Agent {
                         is_protocol_recovery_eligible(&sanitize_protocol_error(&error));
                     let mut recovery_retry = false;
                     if recovery_eligible
+                        && !correcting
                         && matches!(disposition, ProtocolFailureDisposition::HumanReview)
                         && protocol_recovery_attempts == 0
                     {
@@ -1297,6 +1321,8 @@ impl Agent {
                 }
             };
 
+            let mut rejected = Vec::new();
+            let mut terminal_diagnostic = false;
             let mut turn_tool_calls: Vec<PendingToolCall> = Vec::new();
             let mut original_calls = std::collections::HashMap::new();
             // Buffers belong to this provider attempt. A failed attempt must
@@ -1319,6 +1345,18 @@ impl Agent {
                         | ProviderInvocationEvent::ComputerToolCall { .. }
                 );
                 let event = match invocation_event {
+                    ProviderInvocationEvent::InvalidToolArguments {
+                        id,
+                        name,
+                        diagnostic,
+                    } => {
+                        rejected.push(tool_recovery::Rejection {
+                            id,
+                            name,
+                            diagnostic,
+                        });
+                        continue;
+                    }
                     ProviderInvocationEvent::TransientReplay(replay) => {
                         if turn_private_replay.is_some() || turn_reasoning_blocks.is_some() {
                             break 'turn_loop (
@@ -1374,6 +1412,10 @@ impl Agent {
                     }
                     ProviderInvocationEvent::Legacy(mut event) => {
                         match &mut event {
+                            AgentEvent::ToolCallDiagnostic { diagnostic } => {
+                                diagnostic.recovery_attempts = recovery.attempts;
+                                terminal_diagnostic = true;
+                            }
                             // Provider provenance is display metadata. Permission checks
                             // use the registered tool's own provenance.
                             AgentEvent::ToolCall { provenance, .. } => match provenance {
@@ -1391,6 +1433,11 @@ impl Agent {
                                     }
                                 }
                             },
+                            AgentEvent::ToolCallStarted { name }
+                                if !plan.tool_definitions.iter().any(|t| t.name == *name) =>
+                            {
+                                continue;
+                            }
                             AgentEvent::Error { message }
                             | AgentEvent::ToolCallStarted { name: message } => {
                                 *message = private_tokens.project(message);
@@ -1714,7 +1761,10 @@ impl Agent {
             if let Some(message) = stream_protocol_error {
                 let provider_error = ProviderError::InvalidResponse(message.clone());
                 let disposition = classify_protocol_failure(&provider_error);
-                let decision = if is_protocol_recovery_eligible(&message)
+                let decision = if !correcting
+                    && !terminal_diagnostic
+                    && rejected.is_empty()
+                    && is_protocol_recovery_eligible(&message)
                     && matches!(disposition, ProtocolFailureDisposition::HumanReview)
                     && protocol_recovery_attempts == 0
                 {
@@ -1764,6 +1814,30 @@ impl Agent {
                 );
             }
 
+            if let Err(error) = recovery.review(
+                &plan,
+                turn_stop_reason.as_ref(),
+                &turn_tool_calls,
+                rejected,
+                event_tx.as_ref(),
+            ) {
+                break (Err(error), TurnStatus::UnexpectedEvent);
+            }
+            let bound_batch = recovery.pending();
+            if bound_batch && !correcting {
+                if self.execution_ledger.unconfirmed(hook_ctx.turn_id) {
+                    break (
+                        Err(recovery.verify(event_tx.as_ref())),
+                        TurnStatus::UnexpectedEvent,
+                    );
+                }
+                // A failed-only response creates no synthetic assistant/tool pair.
+                if turn_tool_calls.is_empty() {
+                    continue 'turn_loop;
+                }
+                turn_text.clear();
+                turn_reasoning_blocks = None;
+            }
             if matches!(turn_stop_reason, Some(StopReason::ToolUse)) && turn_tool_calls.is_empty() {
                 break 'turn_loop (
                     Err(AgentError::UnexpectedEvent(
@@ -1876,6 +1950,11 @@ impl Agent {
                 Ok(HookOutcome::Continue(HookEvent::BeforeToolBatch { calls })) => {
                     if calls == projected_tool_calls.as_slice() {
                         proposed_tool_calls
+                    } else if bound_batch {
+                        break 'turn_loop (
+                            Err(recovery.rejected(event_tx.as_ref())),
+                            TurnStatus::Denied,
+                        );
                     } else if projected_tool_calls
                         .iter()
                         .chain(calls.iter())
@@ -1898,6 +1977,12 @@ impl Agent {
                     } else {
                         calls.to_vec()
                     }
+                }
+                Ok(HookOutcome::Skip(_)) if bound_batch => {
+                    break 'turn_loop (
+                        Err(recovery.rejected(event_tx.as_ref())),
+                        TurnStatus::Denied,
+                    );
                 }
                 Ok(HookOutcome::Skip(_)) => Vec::new(),
                 Ok(_) => proposed_tool_calls,
@@ -1947,6 +2032,11 @@ impl Agent {
                 repeat_keys.push(Some(key));
             }
 
+            if let Err(error) =
+                recovery.check_batch(&effective_tool_calls, &repeat_keys, event_tx.as_ref())
+            {
+                break (Err(error), TurnStatus::UnexpectedEvent);
+            }
             let cleaned_turn_text = talos_core::message::strip_tool_syntax(&turn_text);
             let reasoning = turn_reasoning_blocks
                 .take()
@@ -2258,6 +2348,15 @@ impl Agent {
                     &private_tokens,
                     Some(&private_replays),
                 ));
+            }
+            if correcting {
+                if self.execution_ledger.unconfirmed(hook_ctx.turn_id) {
+                    break (
+                        Err(recovery.verify(event_tx.as_ref())),
+                        TurnStatus::UnexpectedEvent,
+                    );
+                }
+                recovery.accepted();
             }
             if let Some(boundary_tx) = &boundary_tx {
                 let (response, injected) = tokio::sync::oneshot::channel();

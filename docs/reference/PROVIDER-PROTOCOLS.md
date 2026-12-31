@@ -76,6 +76,21 @@ stop the response before tool dispatch.
 Talos emits completed native calls in index order. Both `finish_reason=tool_calls` and a lone
 `[DONE]` finish a tool response with `ToolUse`. Receiving both signals emits each call just once.
 
+With native tools, an agent can request one correction per turn for up to 16 named calls
+whose argument strings fail JSON parsing at either of these boundaries. This adds a model
+request and consumes context and provider quota. Valid siblings go through normal admission
+and keep their results in the conversation. The extra request includes only the failed tools'
+definitions and a temporary report with the registered names, indices and parser positions.
+Return exactly those calls in the given order with complete arguments and fresh IDs. A name
+outside the dispatched inventory, an identity collision or a changed batch stops recovery.
+
+Talos checks inputs, original bytes where required, hooks and permissions again. The rest of
+the turn cannot replay an operation admitted through the correction, even under a fresh ID.
+This comparison uses the tool name and normalized input. It cannot establish equivalence of
+different operations against an external system. Verify real effects before resubmitting.
+The [terminal guide](PROVIDER-TERMINAL-OUTCOMES.md#tool-continuation-failures) explains
+cases that require intervention. The flat provider stream alone cannot request corrections.
+
 ## Responses Contract
 
 The dedicated adapter sends `POST /v1/responses` against the default OpenAI API root, or appends

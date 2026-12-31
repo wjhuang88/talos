@@ -7490,3 +7490,77 @@ async fn observation_hook_cannot_grant_builtin_history_output_exemption() {
     assert!(result.content.len() < 4200);
     assert!(result.content.contains("[truncated,"));
 }
+
+#[tokio::test]
+async fn tool_recovery_hooks_cannot_skip_or_redirect_bound_calls() {
+    struct ChangeCall(bool);
+
+    #[async_trait]
+    impl HookHandler for ChangeCall {
+        fn name(&self) -> &str {
+            "correction-test"
+        }
+        fn subscribed(&self) -> &'static [HookEventKind] {
+            &[HookEventKind::BeforeToolCall]
+        }
+        async fn on_event(&self, _: &HookContext, event: &mut HookEvent<'_>) -> HookResult {
+            if self.0 {
+                static CHANGED: std::sync::LazyLock<ToolCall> =
+                    std::sync::LazyLock::new(|| ToolCall {
+                        id: "new".into(),
+                        name: "read".into(),
+                        input: serde_json::json!({"other":true}),
+                    });
+                if let HookEvent::BeforeToolCall { call } = event {
+                    *call = &CHANGED;
+                }
+                HookResult::Continue
+            } else {
+                HookResult::Skip
+            }
+        }
+    }
+    let request = ToolCall {
+        id: "new".to_string(),
+        name: "read".to_string(),
+        input: serde_json::json!({}),
+    };
+    for replacement in [false, true] {
+        let mut hooks = HookRegistry::new();
+        hooks.register(Arc::new(ChangeCall(replacement)));
+        let mut registry = ToolRegistry::new();
+        let log = Arc::new(Mutex::new(Vec::new()));
+        registry.register(Arc::new(TimedMockTool {
+            tool_name: "read".into(),
+            read_only: true,
+            delay_ms: 0,
+            result: ToolExecutionResult::success("result"),
+            execution_log: log.clone(),
+        }));
+        let agent = Agent::with_security_and_hooks(
+            Arc::new(MockModel::new(vec![])),
+            registry,
+            None,
+            None,
+            PathBuf::from("."),
+            Arc::new(hooks),
+        );
+        let context = HookContext::new(TurnId::new(), PathBuf::from("."));
+        let result = crate::tool_recovery::BOUND_BATCH
+            .scope(
+                std::cell::Cell::new(true),
+                agent.execute_tools_with_presentation(
+                    None,
+                    &context,
+                    std::slice::from_ref(&request),
+                    None,
+                    &ToolPresentationPolicy::default(),
+                    &std::collections::HashSet::from(["read".into()]),
+                    &crate::transient_text::PrivateTokens::default(),
+                ),
+            )
+            .await;
+        assert!(matches!(result, Err(AgentError::HookDenied(_))));
+        assert!(log.lock().await.is_empty());
+    }
+}

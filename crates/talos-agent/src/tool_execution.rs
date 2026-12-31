@@ -731,6 +731,9 @@ impl Agent {
         read_image_quota: &std::sync::atomic::AtomicUsize,
         private_tokens: &PrivateTokens,
     ) -> AgentResult<(ToolExecutionResult, Vec<ContentPart>)> {
+        let bound = crate::tool_recovery::BOUND_BATCH
+            .try_with(std::cell::Cell::get)
+            .unwrap_or(false);
         let original_request = call;
         let original_call = call.clone();
         let mut projected_call = self.project_tool_call(call);
@@ -751,6 +754,11 @@ impl Agent {
                 &projected_call,
                 observed_call,
             )),
+            Ok(HookOutcome::Skip(_)) if bound => {
+                return Err(AgentError::HookDenied(
+                    "tool correction skipped by a hook".into(),
+                ));
+            }
             Ok(HookOutcome::Skip(_)) => {
                 return Ok((ToolExecutionResult::success(String::new()), Vec::new()));
             }
@@ -758,6 +766,19 @@ impl Agent {
             Err(error) => return Err(error),
         };
         let mut call = effective_call.expect("tool call should be present");
+        if &call != original_request
+            && (bound
+                || self.execution_ledger.overlaps(
+                    hook_ctx.turn_id,
+                    &call.id,
+                    Some(&crate::repetition::Key::new(&call, None)),
+                    true,
+                ))
+        {
+            return Err(AgentError::HookDenied(
+                "tool correction changed by a hook".into(),
+            ));
+        }
         if command_output::identity_changed(registry, original_request, &call) {
             return Err(AgentError::ToolError(
                 "Command output request changed by a hook.".into(),
@@ -1689,7 +1710,8 @@ impl Agent {
             result.todo_presentation = None;
         }
 
-        self.execution_ledger.complete(hook_ctx.turn_id, &call);
+        self.execution_ledger
+            .complete(hook_ctx.turn_id, &call, !result.is_error);
 
         let mut private_tokens = private_tokens.clone();
         if let Some(tool) = registry.get(&call.name) {
