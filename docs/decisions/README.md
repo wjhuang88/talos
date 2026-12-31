@@ -32,10 +32,11 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
+| [176 Semantic actions on Linux and macOS](176-unix-computer-actions.md) | Accepted on merge of #1630 | [I445](../iterations/I445-unix-computer-actions.md) restricts explicit action setup to seven operations on these platforms. |
 | [175 Retain unfinished command output](175-command-output-retention.md) | Accepted on merge of #1618 | [I444](../iterations/I444-command-output-retention.md) protects issued cursors and shares authorized paging with SDK wrappers. |
 | [174 Remote MCP session recovery](174-mcp-remote-recovery.md) | Accepted on merge of #1615 | [I443](../iterations/I443-mcp-remote-recovery.md) checks the original binding and preserves delivery uncertainty across session replacement. |
 | [173 Native syntax highlight ranges](173-native-language-highlights.md) | Accepted on merge of #1612 | [I442](../iterations/I442-native-language-highlights.md) resolves native overlap before rendering while preserving strict external validation. |
-| [172 Language distribution and size comparisons](172-language-distribution-footprint.md) | Accepted on merge of #1601 | [I439](../iterations/I439-language-distribution-footprint.md) compares native and installed language support on a common baseline. |
+| [172 Language distribution and size comparisons](172-language-distribution-footprint.md) | Accepted on merge of #1601 | [I439](../iterations/I439-language-distribution-footprint.md) compares native and installed language support on a common baseline. The [CLI size amendment](172-language-distribution-footprint.md#cli-size-amendment) withdraws the executable size limit. |
 | [171 Native Rust and Python options](171-rust-python-native-options.md) | Accepted on merge of #1598 | [I438](../iterations/I438-rust-python-native-options.md) checks both native switches, offline recovery and operation without built-in grammars. |
 | [170 JavaScript and TypeScript packages](170-javascript-typescript-languages.md) | Accepted on merge of #1594 | [I437](../iterations/I437-javascript-typescript-languages.md) checks separate installation, native routing and recovery for JavaScript and TypeScript. |
 | [169 Computer task actions](169-computer-actions.md) | Accepted on merge of #1590 | [I436](../iterations/I436-computer-actions.md) requires opt-in Windows action setup and separate capture and disclosure. |

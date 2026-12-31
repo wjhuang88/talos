@@ -1,3 +1,5 @@
+[I445](I445-unix-computer-actions.md) · [COMPUTER-009](../backlog/active/COMPUTER-009-unix-actions.md) / [#1629](https://github.com/wjhuang88/talos/issues/1629) · Active on merge of [#1630](https://github.com/wjhuang88/talos/pull/1630). Select a trusted local package for Linux and macOS semantic actions.
+
 [I436](I436-computer-actions.md) · [COMPUTER-008 A–D](../backlog/active/COMPUTER-008-task-observation.md#child-stories-for-i436) / [#1583](https://github.com/wjhuang88/talos/issues/1583) · Complete / Closed. [PR #1608](https://github.com/wjhuang88/talos/pull/1608) at `f70cf124e`. Windows x64 tasks verified in TUI and SDK chat.
 
 [I440](I440-native-text-defaults.md) · [TOOL-035](../backlog/active/TOOL-035-native-text-defaults.md) · Complete / Closed. Windows PowerShell text defaults verified in [#1604](https://github.com/wjhuang88/talos/pull/1604) at `3ae628a9b`. Follow-up to [#1557](https://github.com/wjhuang88/talos/issues/1557). [Required reads](../backlog/active/TOOL-035-native-text-defaults.md#required-reads).
@@ -12,7 +14,7 @@
 
 [PROMPT-002](../backlog/active/PROMPT-002-task-continuity.md) · [I422](I422-system-prompt.md) · [#1536](https://github.com/wjhuang88/talos/issues/1536) · Complete / Closed via [#1548](https://github.com/wjhuang88/talos/pull/1548) at `38e5f26b7` under claim #1537. The shared prompt follows tool visibility and notebook scope. Paired observations include missed facts and competing answers. [Required reads](../backlog/active/PROMPT-002-task-continuity.md#required-reads).
 
-[I444](I444-command-output-retention.md) · [TOOL-036](../backlog/active/TOOL-036-command-output-retention.md) / [#1614](https://github.com/wjhuang88/talos/issues/1614) · Active / Claimed under [#1618](https://github.com/wjhuang88/talos/pull/1618). Preserve unfinished command output and support SDK wrappers.
+[I444](I444-command-output-retention.md) · [TOOL-036](../backlog/active/TOOL-036-command-output-retention.md) / [#1614](https://github.com/wjhuang88/talos/issues/1614) · Complete / Closed · [#1621](https://github.com/wjhuang88/talos/pull/1621) at [`1c99a66f5`](https://github.com/wjhuang88/talos/commit/1c99a66f57842a1473b78497a0f3524dd15e3cd0). Built-in tools and SDK wrappers retain unfinished reports for the turn.
 
 [I443](I443-mcp-remote-recovery.md) · [MCP-004](../backlog/active/MCP-004-remote-transport-recovery.md) / [#1611](https://github.com/wjhuang88/talos/issues/1611) · Complete / Closed · [#1619](https://github.com/wjhuang88/talos/pull/1619) at [`987282f7f`](https://github.com/wjhuang88/talos/commit/987282f7f7c9d329b293294f90fe9e6001d4c200). Remote sessions recover before dispatch and the host can observe delivery.
 

@@ -130,6 +130,7 @@ use tokio::sync::mpsc;
 
 use crate::configuration::describe_presented_tools;
 
+pub use command_output::CommandOutputStorage;
 pub use compression::{CompressionMetrics, RetrievalMetrics};
 pub use prompt::{ActivatedSkillContext, ContextFile, SystemPromptBuilder, ToolDescription};
 pub(crate) use request_plan::PreparedSessionTurn;
@@ -416,6 +417,7 @@ pub struct Agent {
     /// before entering model context. Default: false.
     bash_compression_enabled: bool,
     tool_output_threshold: usize,
+    command_output_storage: CommandOutputStorage,
     tool_failure_threshold: std::num::NonZeroU32,
     /// Whether the active model supports image input. When false, the
     /// `read_image` tool is registered but not presented to the model
@@ -905,7 +907,8 @@ impl Agent {
             ),
         );
         let run = NOTEBOOK_TURN.scope((submission_id, original), run);
-        let run = command_output::OUTPUTS.scope(Default::default(), run);
+        let run = command_output::OUTPUTS
+            .scope(command_output::Cache::new(self.command_output_storage), run);
         if let Some(execution) = checkpoint_execution {
             checkpoint_tools::EXECUTION.scope(execution, run).await
         } else {
@@ -1224,7 +1227,17 @@ impl Agent {
             };
             let mut rx = match provider_result {
                 Ok(rx) => rx,
-                Err(error) => {
+                Err(mut error) => {
+                    // A provider can echo the request, including output references,
+                    // in a failure sent to observers or session diagnostics.
+                    let message = match &mut error {
+                        ProviderError::AuthenticationFailed(text)
+                        | ProviderError::RateLimited(text)
+                        | ProviderError::ServerError(text)
+                        | ProviderError::NetworkError(text)
+                        | ProviderError::InvalidResponse(text) => text,
+                    };
+                    *message = private_tokens.project(message);
                     let disposition = classify_protocol_failure(&error);
                     // An InvalidResponse is not, by itself, evidence of a
                     // protocol mismatch. HTTP 400s, provider validation
@@ -1359,7 +1372,45 @@ impl Agent {
                         turn_private_replay = Some(replay);
                         continue;
                     }
-                    ProviderInvocationEvent::Legacy(event) => event,
+                    ProviderInvocationEvent::Legacy(mut event) => {
+                        match &mut event {
+                            // Provider provenance is display metadata. Permission checks
+                            // use the registered tool's own provenance.
+                            AgentEvent::ToolCall { provenance, .. } => match provenance {
+                                ToolProvenance::Native => {}
+                                ToolProvenance::McpRemote { server } => {
+                                    *server = private_tokens.project(server);
+                                }
+                                ToolProvenance::Plugin {
+                                    name,
+                                    version,
+                                    carrier,
+                                } => {
+                                    for field in [name, version, carrier] {
+                                        *field = private_tokens.project(field);
+                                    }
+                                }
+                            },
+                            AgentEvent::Error { message }
+                            | AgentEvent::ToolCallStarted { name: message } => {
+                                *message = private_tokens.project(message);
+                            }
+                            AgentEvent::ToolResult {
+                                result,
+                                todo_presentation,
+                            } => {
+                                let content = private_tokens.project(&result.content);
+                                let id = private_tokens.project(&result.tool_use_id);
+                                if content != result.content || id != result.tool_use_id {
+                                    *todo_presentation = None;
+                                    result.content = content;
+                                    result.tool_use_id = id;
+                                }
+                            }
+                            _ => {}
+                        }
+                        event
+                    }
                     ProviderInvocationEvent::ComputerToolCall {
                         id,
                         name,
@@ -1448,7 +1499,9 @@ impl Agent {
                         );
                     }
                 };
-                if turn_private_replay.is_some()
+                // Tool routing fields cannot be redacted without changing
+                // the call's identity. Refuse them before emitting any event.
+                if private_tokens.values().next().is_some()
                     && matches!(&event, AgentEvent::ToolCall {call,..} if !private_tokens.permits_routing_fields(call))
                 {
                     break 'turn_loop (
@@ -1827,6 +1880,14 @@ impl Agent {
                         .iter()
                         .chain(calls.iter())
                         .any(|c| c.name == command_output::NAME)
+                        || !projected_tool_calls
+                            .iter()
+                            .filter(|c| command_output::producer(&self.tools, &c.name))
+                            .map(|c| (&c.id, &c.name))
+                            .eq(calls
+                                .iter()
+                                .filter(|c| command_output::producer(&self.tools, &c.name))
+                                .map(|c| (&c.id, &c.name)))
                     {
                         break 'turn_loop (
                             Err(AgentError::ToolError(

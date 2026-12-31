@@ -113,6 +113,7 @@ pub struct ToolRegistry {
     tools: HashMap<String, Arc<dyn AgentTool>>,
     contribution_sources: HashMap<String, ToolContributionSource>,
     builtin_instances: HashSet<String>,
+    command_output_tools: HashSet<String>,
     cleanup_owners: Vec<Arc<dyn super::ToolCleanupOwner>>,
 }
 
@@ -147,11 +148,35 @@ impl ToolRegistry {
     /// during I158 migration. New product composition should use
     /// [`register_contribution`](Self::register_contribution).
     pub fn register(&mut self, tool: Arc<dyn AgentTool>) {
+        self.register_caller(tool, false);
+    }
+
+    fn register_caller(&mut self, tool: Arc<dyn AgentTool>, command_output: bool) {
         self.retain_cleanup_owner(tool.as_ref());
         let name = tool.name().to_owned();
         self.builtin_instances.remove(&name);
+        if command_output {
+            self.command_output_tools.insert(name.clone());
+        } else {
+            self.command_output_tools.remove(&name);
+        }
         self.contribution_sources.remove(&name);
         self.tools.insert(name, tool);
+    }
+
+    /// Registers a caller-owned foreground command wrapper for turn-local output paging.
+    ///
+    /// The host must provide safe model, display and persistence projections and a
+    /// complete permission profile. This grants no built-in identity or permission.
+    /// Replacing the registration via [`Self::register`] clears the opt-in.
+    pub fn register_command_output_tool(&mut self, tool: Arc<dyn AgentTool>) {
+        self.register_caller(tool, true);
+    }
+
+    /// Whether the winning host registration opted into command output paging.
+    #[must_use]
+    pub fn is_command_output_tool(&self, name: &str) -> bool {
+        self.command_output_tools.contains(name)
     }
 
     /// Registers one explicitly sourced contribution without replacing an

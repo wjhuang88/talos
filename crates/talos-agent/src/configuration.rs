@@ -22,6 +22,14 @@ use crate::{
 };
 
 impl Agent {
+    /// Selects the per-turn storage policy for authorized command output.
+    /// The default keeps reports in memory only.
+    #[must_use]
+    pub fn with_command_output_storage(mut self, storage: crate::CommandOutputStorage) -> Self {
+        self.command_output_storage = storage;
+        self
+    }
+
     /// Default number of consecutive equivalent failures before the model gets guidance.
     pub const DEFAULT_TOOL_FAILURE_THRESHOLD: std::num::NonZeroU32 =
         std::num::NonZeroU32::new(3).expect("three is positive");
@@ -129,6 +137,7 @@ impl Agent {
             replay_reasoning: true,
             bash_compression_enabled: false,
             tool_output_threshold: 4000,
+            command_output_storage: crate::CommandOutputStorage::default(),
             tool_failure_threshold: Self::DEFAULT_TOOL_FAILURE_THRESHOLD,
             image_input_supported: false,
             request_budget_spec: RequestBudgetSpec::default(),
@@ -279,6 +288,7 @@ impl Agent {
             replay_reasoning: true,
             bash_compression_enabled: false,
             tool_output_threshold: 4000,
+            command_output_storage: crate::CommandOutputStorage::default(),
             tool_failure_threshold: Self::DEFAULT_TOOL_FAILURE_THRESHOLD,
             image_input_supported: false,
             request_budget_spec: RequestBudgetSpec::default(),

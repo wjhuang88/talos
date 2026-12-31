@@ -42,6 +42,19 @@ only the installed copy in the combined total. A decoded module is
 already represented in its archive. Exclude temporary fixtures, build
 artifacts, allocation overhead and RAM.
 
-Keep the [TOOL-008 criteria](../backlog/active/TOOL-008-tree-sitter-on-demand.md#acceptance-criteria-phase-2)
-unchanged. A smaller executable alone cannot justify changing defaults,
-claiming query parity or closing that work.
+I439 assessed the [original TOOL-008 criteria](https://github.com/wjhuang88/talos/blob/d7895c1e35dcec6c7a5b7dea924fb09ca6c3e5dc/docs/backlog/active/TOOL-008-tree-sitter-on-demand.md#acceptance-criteria-phase-2)
+without changing them. A smaller executable alone cannot justify changing
+defaults, claiming query parity or closing that work.
+
+## CLI size amendment
+
+The [2026-12-31 amendment](https://github.com/wjhuang88/talos/pull/1628) withdraws the 35 MB acceptance limit for the
+default release CLI. [I439](../iterations/I439-language-distribution-footprint.md#a-build-and-storage-measurements)
+measured 62,676,344 bytes on GNU and 62,789,552 on musl without native
+grammars. Parser selection alone could not meet the original estimate.
+
+Continue reporting comparable sizes in bytes. The [other five criteria](../backlog/active/TOOL-008-tree-sitter-on-demand.md#acceptance-criteria-phase-2)
+and the distribution decision above stand. Any future limit requires
+a new decision with a measured baseline, build profile and target.
+See [the scope review](https://github.com/wjhuang88/talos/pull/1624#issuecomment-8226472520)
+and the [owner decision](../backlog/active/TOOL-008-tree-sitter-on-demand.md#cli-size-decision).

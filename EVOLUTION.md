@@ -5,6 +5,41 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-31 - Check display metadata for private references
+
+- During [I444](docs/iterations/I444-command-output-retention.md) review,
+  a synthetic SDK provider echoed a private command reference in MCP
+  and plugin origin labels. Filtering arguments alone left those labels
+  visible in progress events.
+- Apply the turn's private token filter to descriptive fields before
+  forwarding the event. Keep permission checks tied to the registered tool.
+- The [SDK regression](crates/talos-runtime/tests/i444_command_output.rs)
+  checks the actual server, name, version and carrier values and preserves
+  an ordinary server name.
+
+## 2026-12-30 - Account for file handles after a timeout
+
+- [I444](docs/iterations/I444-command-output-retention.md) released a
+  report after a seek timed out. [Tokio 1.53.1](https://docs.rs/tokio/1.53.1/tokio/fs/struct.File.html)
+  can keep the file open until the blocking operation finishes.
+- Reserve quota before awaiting file I/O. Restore admission only on
+  completion. A cancelled future can skip every line after an await.
+- [Storage tests](crates/talos-agent/src/command_output/storage/tests.rs)
+  hold the sole worker busy during a seek, release and renewed pressure.
+  Check that a later successful page cannot reopen the spill budget.
+
+## 2026-12-30 - Test command previews with a distinct host projection
+
+- In [I444](docs/iterations/I444-command-output-retention.md), paging
+  reconstructed the report but a host wrapper's first preview lost the
+  end of stdout. Its model projection differed from the execution result.
+- Raw stream offsets can cease to describe the text after redaction.
+  Verify lengths against the permitted text before splitting a preview.
+  Otherwise keep the head and tail of the whole projection.
+- [Preview tests](crates/talos-agent/src/tool_output.rs) cover embedded
+  headings and changed lengths. The [session test](crates/talos-agent/src/command_output.rs)
+  checks stream markers and reopened history on both producer paths.
+
 ## 2026-12-30 - Verify highlight colors as well as text
 
 - In [I442](docs/iterations/I442-native-language-highlights.md#native-captures),
@@ -734,6 +769,9 @@ In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the reques
 - Promoted to rule/check: `checkout_existing_local_branch_preserves_onbranch_configuration` covers post-checkout and reference-transaction command refusal.
 
 ## Lesson Index
+
+- [Account for file handles after a timeout](#2026-12-30---account-for-file-handles-after-a-timeout) (I444).
+- [Test command previews with a distinct host projection](#2026-12-30---test-command-previews-with-a-distinct-host-projection) (I444).
 
 - [Verify highlight colors as well as text](#2026-12-30---verify-highlight-colors-as-well-as-text) (I442).
 

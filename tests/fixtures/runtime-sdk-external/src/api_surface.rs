@@ -158,6 +158,9 @@ fn inspect_error(error: RuntimeError) {
 }
 
 pub fn verify() {
+    let _paging = talos_runtime::RuntimeBuilder::new()
+        .command_output_tool(std::sync::Arc::new(SurfaceTool))
+        .command_output_storage(talos_runtime::CommandOutputStorage::ProtectedTemporary);
     let tool: &dyn AgentTool = &SurfaceTool;
     assert!(matches!(
         tool.execution_admission(&Value::Null),
