@@ -1,7 +1,7 @@
 # GitHub Issue / Owner Document Status Reconciliation — Rolling Register (origin 2026-09-30)
 
 **Original baseline (2026-09-30)**: `main@5bb36663d13f133f8b90d7cc0c692ec876de7954`.
-**Latest registration update**: 2026-12-28 (open-Issue/owner rows are an evolving reconciliation register, **not** a point-in-time 2026-09-30 inventory).
+**Latest registration update**: 2026-12-31 (open-Issue/owner rows are an evolving reconciliation register, **not** a point-in-time 2026-09-30 inventory).
 **Purpose**: preserve the original 2026-09-30 / 2026-08-31 historical provenance while tracking subsequent open-Issue owner relationships for remote CI. The original filename remains stable because governance automation uses it; entries created after September are dated below, not backdated to the initial snapshot.
 **Authority rule**: owner document first, then Product Backlog / Board, then remote Issue.
 
@@ -80,6 +80,7 @@ are unchanged until a separate effective claim and iteration selection.
 
 | Issue | Summary | Owner | Owner Status | Disposition |
 |---|---|---|---|---|
+| [#1632](https://github.com/wjhuang88/talos/issues/1632) | Standalone automation traces and failure evidence | [OBS-003](../backlog/active/OBS-003-automation-traces.md) | Intake / Unclaimed | Registration only. No assignment, API decision or activation. |
 | [#1614](https://github.com/wjhuang88/talos/issues/1614) | Command output retention and SDK continuation | [TOOL-036](../backlog/active/TOOL-036-command-output-retention.md) | Complete / Closed | [I444](../iterations/I444-command-output-retention.md) verified [#1621](https://github.com/wjhuang88/talos/pull/1621) at [`1c99a66f5`](https://github.com/wjhuang88/talos/commit/1c99a66f57842a1473b78497a0f3524dd15e3cd0). Built-in tools and SDK wrappers preserve unfinished reports and recheck permissions on each page or release. |
 | [#1611](https://github.com/wjhuang88/talos/issues/1611) | Recovery before remote MCP tool dispatch | [MCP-004](../backlog/active/MCP-004-remote-transport-recovery.md) | Complete / Closed | [I443](../iterations/I443-mcp-remote-recovery.md) verified [#1619](https://github.com/wjhuang88/talos/pull/1619) at [`987282f7f`](https://github.com/wjhuang88/talos/commit/987282f7f7c9d329b293294f90fe9e6001d4c200). New calls recover without replay after possible delivery. |
 | [#1629](https://github.com/wjhuang88/talos/issues/1629) | Linux and macOS semantic actions in chat | [COMPUTER-009](../backlog/active/COMPUTER-009-unix-actions.md) | Review / Claimed | [I445](../iterations/I445-unix-computer-actions.md#host-verification). Local action packages only. Native adapters stay with [plugin #210](https://github.com/wjhuang88/talos-plugins/issues/210). |
