@@ -82,5 +82,43 @@ class QualityReportTests(unittest.TestCase):
         self.assertEqual(report["nonaggregate_failures_by_layer"], {"not applicable": 1})
 
 
+class WorkspaceCostTests(unittest.TestCase):
+    def setUp(self):
+        self.job = dict(id=9, name="Windows workspace validation", conclusion="success",
+                        created_at="2026-01-01T00:00:01Z", started_at="2026-01-01T00:00:04Z",
+                        completed_at="2026-01-01T00:02:04Z", run_attempt=1)
+
+    def test_cache_variants_and_nested_summaries(self):
+        from report_workspace_cost import job_report
+        for result, cache in [('Restored from cache key "key" full match: true.', "exact"),
+                              ('Restored from cache key "other" full match: false.', "fallback"),
+                              ("No cache found.", "cold")]:
+            log = f"""2026-01-01T00:00:04Z ... Restoring cache ...
+2026-01-01T00:00:09Z {result}
+2026-01-01T00:00:10Z    Compiling talos-runtime v1.0.0 (private path)
+2026-01-01T00:00:11Z    Compiling talos-runtime v1.0.0 (private path)
+2026-01-01T00:01:12Z    Finished `test` profile [unoptimized] target(s) in 1m 02s
+2026-01-01T00:01:13Z     Running unittests src\\lib.rs (target\\debug\\deps\\talos_runtime-abcdefabcdef1234.exe)
+2026-01-01T00:01:14Z running 25 tests
+2026-01-01T00:01:15Z test result: ok. 1 passed; finished in 2.00s
+2026-01-01T00:01:16Z Running tests/another.rs (target/debug/deps/another-abcdefabcdef1234)
+2026-01-01T00:01:17Z test result: ok. 25 passed; finished in 4.00s"""
+            r = job_report(self.job, 1, lambda _: log)
+            self.assertEqual((r["cache"], r["queue_s"], r["restore_s"]), (cache, 3, 5))
+            self.assertEqual((r["compiling"], r["distinct"]), (2, 1))
+            self.assertEqual((r["cargo_s"], r["test_s"], r["other_s"]), (62, 4, 49))
+            self.assertEqual(r["suites"][0]["summaries"], 2)
+            self.assertNotIn("private path", str(r))
+
+    def test_missing_cancelled_retried_and_reused(self):
+        from report_workspace_cost import job_report
+        for status in ("skipped", "cancelled"):
+            self.assertIn("excluded", job_report(dict(self.job, conclusion=status), 1, self.fail))
+        self.assertIn("excluded", job_report(self.job, 1, lambda _: None))
+        retry = dict(self.job, run_attempt=2)
+        self.assertIn("excluded", job_report(retry, 2, lambda _: "partial"))
+        self.assertIn("excluded", job_report(retry, 2, self.fail, reused=True))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -5,6 +5,15 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2027-01-01 - Count executed CI jobs and parent tests once
+
+- Trigger: Comparing CI-001 workspace costs across attempts of run 52982266520.
+- Symptom: A partial retry reported the same native times under new job IDs. One Windows Tools execution printed 19 test summaries.
+- Root cause: Actions carries forward completed jobs. Uncaptured child processes print their own summaries, and Cargo's next stderr header can precede the prior stdout summary.
+- Fix: Identify reused jobs by name and both timestamps within a run. Pair the test banner with its binary and retain the final parent summary.
+- Prevention: Keep retries separate and test interleaved output before comparing runner time.
+- Promoted to rule/check: [CI quality tests](scripts/test_ci_quality.py).
+
 ## 2026-12-31 - Test expiry across clock changes
 
 - Trigger: Reviewing [I449](docs/iterations/I449-automation-traces.md) retention.
@@ -788,6 +797,7 @@ In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the reques
 
 ## Lesson Index
 
+- [Count executed CI jobs and parent tests once](#2027-01-01---count-executed-ci-jobs-and-parent-tests-once) (CI-001).
 - [Test expiry across clock changes](#2026-12-31---test-expiry-across-clock-changes) (I449).
 - [Isolate Cargo targets for worktree comparisons](#2026-12-31---isolate-cargo-targets-for-worktree-comparisons) (I448).
 

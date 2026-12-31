@@ -1,0 +1,157 @@
+"""Summarize selected CI attempts without saving test output or runner environments."""
+
+import argparse
+from collections import Counter
+from datetime import datetime
+import json
+import re
+import subprocess
+
+from collect_ci_attempts import api
+
+REPO = "repos/wjhuang88/talos"
+WORKSPACES = {"macOS workspace preflight", "Windows workspace validation"}
+TIMING = re.compile(r"Finished `(\w+)` profile .* target\(s\) in (?:(\d+)m )?([\d.]+)s$")
+BINARY = re.compile(r"Running (?:unittests |tests[\\/]).*[/\\]([\w-]+)-[a-f0-9]{16}(?:\.exe)?\)$")
+SUMMARY = re.compile(r"test result: (?:ok|FAILED)\. .* finished in ([\d.]+)s$")
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def seconds(start, end):
+    if start and end:
+        return round((datetime.fromisoformat(end) - datetime.fromisoformat(start)).total_seconds(), 3)
+
+
+def parse_log(log):
+    """Count finished Cargo intervals and outer libtest reports only."""
+    packages = Counter()
+    builds, suites = [], []
+    cache, restored, start = "unknown", None, None
+    image, version, host, rust, fixture = (None,) * 5
+    current = pending = None
+    for raw in log.splitlines():
+        stamp, _, text = raw.lstrip("\ufeff").partition(" ")
+        if not re.fullmatch(r"[0-9T:.-]+Z", stamp):
+            continue
+        text = ANSI.sub("", text).strip()
+        if re.fullmatch(r"Image: [a-zA-Z0-9_.-]+", text):
+            image = text[7:]
+        elif image and version is None and re.fullmatch(r"Version: [\d.]+", text):
+            version = text[9:]
+        elif re.fullmatch(r"host: [a-z0-9_-]+", text):
+            host = text[6:]
+        elif re.fullmatch(r"rustc [\d.]+ \([a-f0-9]+ [\d-]+\)", text):
+            rust = text
+        elif text in ("TALOS_TEST_CHECKPOINT_FIXTURE: full", "TALOS_TEST_CHECKPOINT_FIXTURE: compact"):
+            fixture = text.split()[-1]
+        elif text == "... Restoring cache ...":
+            start = stamp
+        elif text == "No cache found.":
+            cache, restored = "cold", seconds(start, stamp)
+        elif match := re.fullmatch(r'Restored from cache key "[^"]+" full match: (true|false)\.', text):
+            cache = "exact" if match[1] == "true" else "fallback"
+            restored = seconds(start, stamp)
+        elif match := re.fullmatch(r"Compiling ([\w-]+ v[\w.+-]+)(?: .*)?", text):
+            packages[match[1]] += 1
+        elif match := TIMING.fullmatch(text):
+            builds.append(dict(profile=match[1], end=stamp,
+                               seconds=60 * int(match[2] or 0) + float(match[3])))
+            current = pending = None
+        elif match := BINARY.fullmatch(text):
+            # Cargo writes its next header to stderr before Actions may
+            # have drained the previous libtest stdout. Wait for its banner.
+            pending = dict(binary=match[1], start=stamp, seconds=None, summaries=0)
+            suites.append(pending)
+        elif pending and re.fullmatch(r"running \d+ tests?", text):
+            current, pending = pending, None
+        elif text.startswith(("Doc-tests ", "Running ", "##[group]Run ")):
+            current = pending = None
+        elif current is not None and (match := SUMMARY.fullmatch(text)):
+            # --nocapture may include child processes. The last summary is
+            # the parent on success. Never sum the nested test durations.
+            current.update(seconds=float(match[1]), summaries=current["summaries"] + 1)
+    return dict(image=image, image_version=version, host=host, toolchain=rust, fixture=fixture,
+                cache=cache, restore_s=restored, compiling=sum(packages.values()),
+                distinct=len(packages), workspace_compiles={k: v for k, v in packages.items()
+                                                         if k.startswith("talos-")},
+                cargo_s=round(sum(b["seconds"] for b in builds), 2) if builds else None,
+                test_s=(round(sum(t["seconds"] for t in suites if t["seconds"] is not None), 2)
+                        if any(t["seconds"] is not None for t in suites) else None),
+                builds=builds, suites=suites)
+
+
+def execution_key(job):
+    # The API can assign new job IDs to unchanged results on a partial retry.
+    return job["name"], job["started_at"], job["completed_at"]
+
+
+def job_report(job, attempt, read_log, reused=False):
+    """Retain retries, skipped jobs and gaps, even if no logs survive."""
+    row = dict(job=job["id"], name=job["name"], result=job["conclusion"],
+               queue_s=seconds(job["created_at"], job["started_at"]),
+               elapsed_s=seconds(job["started_at"], job["completed_at"]))
+    if reused or job["conclusion"] in ("skipped", "cancelled") or job["run_attempt"] != attempt:
+        row["excluded"] = "skipped, cancelled or reused"
+        return row
+    log = read_log(job["id"])
+    if not log:
+        row["excluded"] = "missing log"
+        return row
+    row.update(parse_log(log))
+    if job["conclusion"] != "success" or attempt != 1:
+        row["excluded"] = "failure or retry"
+    elif any(row[k] is None for k in ("elapsed_s", "cargo_s", "test_s", "restore_s")):
+        row["excluded"] = "incomplete timings"
+    else:
+        residual = round(row["elapsed_s"] - row["cargo_s"] - row["test_s"] - row["restore_s"], 2)
+        if residual < 0:
+            row["excluded"] = "overlapping times"
+        else:
+            row["other_s"] = residual
+    return row
+
+
+def read_log(job):
+    # The response stays in memory. Only allowlisted metadata is serialized.
+    result = subprocess.run(["gh", "api", "--allow-escape-sequences",
+                             f"{REPO}/actions/jobs/{job}/logs"],
+                            capture_output=True, timeout=120)
+    if result.returncode == 0:
+        return result.stdout.decode("utf-8-sig", errors="replace")
+
+
+def report(run_id):
+    endpoint = f"{REPO}/actions/runs/{run_id}"
+    run = api(endpoint)
+    seen = set()
+    for attempt in range(1, run["run_attempt"] + 1):
+        path = f"{endpoint}/attempts/{attempt}"
+        data = api(path)
+        jobs = api(f"{path}/jobs?per_page=100")
+        if jobs["total_count"] != len(jobs["jobs"]):
+            raise ValueError("Incomplete job inventory")
+        times = [seconds(j["started_at"], j["completed_at"]) for j in jobs["jobs"]
+                 if j["conclusion"] != "skipped" and j["run_attempt"] == attempt
+                 and execution_key(j) not in seen]
+        workspaces = [job_report(j, attempt, read_log, execution_key(j) in seen)
+                      for j in jobs["jobs"] if j["name"] in WORKSPACES]
+        for row in workspaces:
+            if data["conclusion"] != "success":
+                row.setdefault("excluded", "unsuccessful route")
+            elif row.get("cache") not in ("exact", "cold") or not all(
+                    row.get(k) for k in ("image", "image_version", "host", "toolchain", "fixture")):
+                row.setdefault("excluded", "fallback or unknown environment")
+        yield dict(run=run_id, attempt=attempt, sha=data["head_sha"], event=data["event"],
+                   result=data["conclusion"], created=data["created_at"],
+                   runner_s=sum(times) if times and None not in times else None,
+                   route=sorted(j["name"] for j in jobs["jobs"] if j["conclusion"] != "skipped"),
+                   workspaces=workspaces)
+        seen.update(map(execution_key, jobs["jobs"]))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("run", nargs="+", type=int)
+    for run_id in parser.parse_args().run:
+        for record in report(run_id):
+            print(json.dumps(record), flush=True)

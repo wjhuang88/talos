@@ -67,3 +67,36 @@ next check and recovery command. No pass by timeout or missing data.
 | Implementation PR | Not started |
 | Last Updated | 2027-01-01 |
 | Handoff / Release Condition | Verify W1–W6 or document remaining measurements and the exact resume gate. |
+
+## W1 and W2 checkpoint · 2027-01-01
+
+The [protocol and coverage review](../reference/ci-workspace-validation.md)
+freeze the proposed thresholds. At claim merge `a842a3376` the crates tree
+is `0bb270b05984`, workspace lock `4ffeb28d8058`, SDK lock `4b143f8e0629`
+and SQLite lock `f19e80f9e03d`. A measurement branch can exercise the existing
+full push job set manually without publishing caches to main. Use the same
+workflow inputs on both sides. Its runs cannot substitute for required PR CI.
+
+Nine CI quality tests passed. An independent read-only Agent reproduced all
+six historical job counts and approved the migration map. Run 52982266520
+carried both native jobs through two retries after a Linux failure. Keep it
+as diagnostic evidence only. Its Windows parent Tools, Plugin, CLI and Agent
+suites took 243.80, 113.98, 71.50 and 69.93 seconds respectively. Tools
+printed 19 summaries. The reporter attributes only the final one.
+
+On Linux Rust 1.99.0, after locked workspace prebuild with timings, adding
+explicit Runtime shared composition left the resolved workspace feature
+tree unchanged. Reusing the workspace libraries took 1.57 seconds and zero
+compile lines. Separate Agent, Runtime Pull, MCP Pull and Session library
+preparation took 59.95, 43.31, 54.72 and 16.85 seconds respectively
+(163, 140, 94 and 20 lines). These local diagnostic builds used debug info
+off, six Cargo workers and a separate target. They cannot establish native
+speedups. All 45 named SDK cases passed in each historical workspace before
+the extra invocation. Keep 25 isolated Runtime cases, distinct Tools graphs
+and actual denial evidence. Require all eight native Pull cases by name.
+
+The initial baseline preflight saw an Agent cancellation fixture exceed its
+five-second budget at tests.rs:5043 during concurrent builds. Three isolated
+replays with the same workspace binary passed in 0.86, 0.99 and 1.04 seconds.
+The cause is unconfirmed. Retain the failure and retry without concurrent
+compilation. Next, compare positive and negative transcripts before W3 removal.
