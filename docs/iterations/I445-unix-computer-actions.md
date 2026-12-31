@@ -1,6 +1,6 @@
 # I445 Semantic Computer actions on Linux and macOS
 
-> Document status: Review
+> Document status: Complete
 > Published plan date: 2026-12-31
 > Planned objective: Let a chat task use a named control without sharing pixels.
 > MVP deliverable: Invoke a button or replace an edit value and verify the result in the TUI and an external Rust host.
@@ -9,7 +9,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | I445 COMPUTER-009 A through D, opt-in Linux and macOS semantic actions in TUI and SDK chat |
@@ -17,8 +17,8 @@
 | Source Issue | #1629 |
 | Governance Claim PR | #1630 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Sole maintainer delegation for unattended host work. Require independent technical, API, permission and security reviews and a separate merge decision per candidate. |
-| Implementation PR | Not started |
+| Authorization Evidence | Sole maintainer delegation for unattended host work. [Technical, API, permission and security reviews](https://github.com/wjhuang88/talos/pull/1631#issuecomment-8239825942), [CI](https://github.com/wjhuang88/talos/actions/runs/52873109451) and [separate decision](https://github.com/wjhuang88/talos/pull/1631#issuecomment-8241324452) for #1631. |
+| Implementation PR | #1631 |
 | Last Updated | 2026-12-31 |
 | Handoff / Release Condition | Verify both host clients and record platform evidence and limits. Keep device qualification and release with talos-plugins#210. |
 
@@ -244,8 +244,9 @@ open, close and cleanup without enumerating windows. The separate
   remain local. Real login, interactive ARM Linux and macOS device
   behavior remain with [plugin #210](https://github.com/wjhuang88/talos-plugins/issues/210).
 - `./scripts/release_preflight.sh` passed offline with locked workspace
-  check, Clippy, 6,627 unfiltered passes and one existing Git
-  child fixture run by its isolated parent. All six runtime SDK
+  check, Clippy, 6,624 unfiltered passes plus three filtered child
+  passes (6,627 total). The one existing ignored Git child fixture
+  ran through its isolated parent. All six runtime SDK
   configurations and the SQLite consumer passed. Actionlint 1.7.12,
   52 CI script tests and both governance checks passed, with two
   existing Search claim warnings. Installation still warns about
@@ -255,3 +256,149 @@ open, close and cleanup without enumerating windows. The separate
   technical/API and security/permission reviews including the protected
   launcher, then make the separate merge decision. Verify main before
   recording completion. Preserve #1629 if any host criterion remains.
+
+## Verified merge
+
+Completion Commit: ed610f78e0c3dbe52e566d9d1457b3b55a5de567
+
+[PR #1631](https://github.com/wjhuang88/talos/pull/1631) merged `a63c5ec762722ad6c3266fa72cfab60aee329605`
+onto `6d2e727279a20136476c9d1d2f11b92ecc93d891`. We verified both parents and
+tree `406b38a7bd77b84de1ba501aaa545d6ac5e73a5c` on main. The tree matches the
+reviewed candidate. The [independent technical/API and security/permission
+reviews](https://github.com/wjhuang88/talos/pull/1631#issuecomment-8239825942) covered the private launcher, its inventory
+and the task boundary. Both Agents shared the maintainer's GitHub
+identity. The [delegated decision](https://github.com/wjhuang88/talos/pull/1631#issuecomment-8241324452) was separate.
+
+### CI and reconciliation
+
+[PR CI](https://github.com/wjhuang88/talos/actions/runs/52873109451) passed all 22 jobs after two attempts.
+Twenty passed initially, including all five Computer and five Test Kit
+jobs. The [first macOS job](https://github.com/wjhuang88/talos/actions/runs/52873109451/job/163684478422)
+returned `swift: PlainText` at the
+[highlight assertion](../../crates/talos-text/tests/language_identity.rs#L196).
+The [summary](https://github.com/wjhuang88/talos/actions/runs/52873109451/job/163696950270) failed on that result.
+Only those two jobs ran again. The [macOS retry](https://github.com/wjhuang88/talos/actions/runs/52873109451/job/163701705889) passed
+the assertion, all six SDK configurations and SQLite on the same head
+and macos-15-arm64 image `20261215.0602.1` with Rust 1.99.0 and the
+full checkpoint fixture. The PR left `crates/talos-text` and `Cargo.lock`
+unchanged. All three identity tests passed 20 runs of the Linux
+workspace binary and 12 runs each with `builtin-compat` and
+`builtin-swift` selected separately. The cause remains unknown.
+
+The [main workflow](https://github.com/wjhuang88/talos/actions/runs/52883237090) failed at
+[Issue reconciliation](https://github.com/wjhuang88/talos/actions/runs/52883237090/job/163716837914).
+[SDK issue #1632](https://github.com/wjhuang88/talos/issues/1632)
+opened after the PR registration check. Its row was missing. The
+summary failed and skipped jobs supplied no test evidence. Repeating
+that checkout would still use the incomplete register.
+
+Under [ADR-071](../decisions/071-local-convergence-and-scoped-remote-gates.md#current-enforcement-2026-12-26),
+[#1633](https://github.com/wjhuang88/talos/pull/1633) registered
+the issue as unclaimed in four Markdown files. Its [PR](https://github.com/wjhuang88/talos/actions/runs/52884587315) and
+[main](https://github.com/wjhuang88/talos/actions/runs/52885177226) runs each passed six selected checks
+including reconciliation, with nine skipped by routing. We verified
+`a1058228663e5749fb7b640874b39fac2eb322f9` as the immediate successor
+with identical code, dependencies and workflows.
+
+On the [original merge](https://github.com/wjhuang88/talos/pull/1631#issuecomment-8241734126),
+[the repository verifier](../../scripts/verified_pr_ci.py) returned
+the 22-job PR run with and without `--before 6d2e727279a20136476c9d1d2f11b92ecc93d891`.
+The full locked Linux preflight passed again with 6,624 unfiltered
+and three filtered child passes, six SDK configurations and SQLite.
+
+### Native jobs and local fixtures
+
+| Host job | What ran |
+|---|---|
+| [Linux x86_64](https://github.com/wjhuang88/talos/actions/runs/52873109451/job/163684478481) and [Linux ARM64](https://github.com/wjhuang88/talos/actions/runs/52873109451/job/163684478436) | GNU callers selected the expected local static musl fixture. The existing 0.1.0 and new 0.2.0 sessions both passed. |
+| [Apple Silicon](https://github.com/wjhuang88/talos/actions/runs/52873109451/job/163684478461) and [Intel Mac](https://github.com/wjhuang88/talos/actions/runs/52873109451/job/163684478511) | The private helper remained available until exit. The 0.2.0 tests checked approval, capabilities, open, close and cleanup. Legacy CLI and TUI checks passed. |
+| [Windows x64](https://github.com/wjhuang88/talos/actions/runs/52873109451/job/163684478521) | Native Computer tests, the existing local CLI session, target loss and installed TUI checks passed. The Unix-only 0.2.0 step did not run. |
+
+For all four Unix jobs, the producer revision and whole-file hashes
+in the host logs matched the candidate table above. The
+[producer handoff](https://github.com/wjhuang88/talos-plugins/blob/823bf97124f08284f7afd4b412269c5c5b86d075/docs/tasks/computer-actions.md#unix-host-candidate-on-2026-12-31) included a 27-file list
+with SHA-256
+`43379dcea60692c020a6213f19f50a27a535e4f265eb08fd9d05d3e07dc80bca`.
+All entries verified. The four Unix packages and helper digests
+matched. The GTK binary matched the two Arch runs. The separate
+Ubuntu build used a different GTK version.
+
+We checked the 20 example frames, including handshake and stop,
+and matched the eight request and response pairs to the semantic
+examples. We tested the payloads in an isolated source copy.
+A temporary unit test passed the original request bytes to
+`ComputerRequest::parse` and supplied the matching results to
+the action state for each permitted operation. Read-only access
+allowed neither effect. Invoke and replacement scopes each
+allowed just their own effect once. The Unix target rejected the
+12-capability visual example. No application ran in this check.
+
+The local GNU 0.1.0 regression used
+[ae68a51c](https://github.com/wjhuang88/talos-plugins/commit/ae68a51c2d2ead362f6be0d9b8b3b11dab55cda1)
+and passed both `computer_musl` tests. Its package matched
+`e4d28c5166ae1f2d69b3524f372c0b010b2e53fe54726f654a4d8ca56fe59a10`.
+
+After 0.2.0 setup, we replaced the test copy with the verified 0.1.0
+build. Both GNU and musl clients rejected the next application binding
+before approval. Restoring the original bytes and approving a new
+read-only task allowed observation and close. The X11 TUI and Wayland
+SDK reported no pending writes or leftover helpers. All eight app
+readbacks stayed at zero.
+
+### Delayed approval
+
+On the reviewed candidate, we held each effect request open for at
+least 32 seconds, past the 30-second observation limit. Each case
+used a fresh native GTK process. The Wayland TUI consumed the old
+confirmation digits and Enter on the expired screen. Our first driver
+timed out waiting for chat. Pressing Esc dismissed the screen and
+let the check finish.
+The X11 SDK client retained the expired one-shot sender and verified
+that sending approval failed. Both button and edit requests in both
+clients returned `PermissionDenied` with `notExecuted`. All four
+application readbacks were `READBACK 0 0 0`, with empty journals
+and no helper or staging directory left. These extra checks used the
+GNU CLI above and an SDK test client extended for late replies
+(`187dce2f847638a26e24a1cbf440e6bfd968bd8d9847d8b0d247ce40f1b5aa66`).
+
+### Installed mainline verification
+
+From a clean checkout of `ed610f78e` we installed both CLIs in fresh
+directories and rebuilt the SDK clients using the same independent
+consumer lock. Both CLI files matched their respective candidates
+byte for byte. All 16 isolated runs in C passed again against the
+local #221 build. The GTK app confirmed eight successful button and edit
+sequences and 56 refusals with no effects. All eight lost receipts
+required reconciliation without replay. Counts refer to one run.
+
+| Mainline build | SHA-256 |
+|---|---|
+| GNU CLI | `ac43faae5453a1995110ac88eca360fbf0f24eed5613d8991170c88247e99a9b` |
+| GNU SDK client | `eff964f4c325834597890e9436553d4634a5a079334f74e8c94ee246c60a54e1` |
+| musl CLI | `9f2b3c65f6376c169c0fdc31cbffa820e76a7d4c594dcec10ebe394606cc66a1` |
+| musl SDK client | `d0d3c47a0d62dc607404918a95ddc54df3a85feea85bf0fed87776be6d4b45f1` |
+
+### Integration with later CLI changes
+
+[Provider ownership](https://github.com/wjhuang88/talos/pull/1541)
+and [terminal approval](https://github.com/wjhuang88/talos/pull/1626)
+also changed in the CLI. We rebuilt both clients and repeated the
+same 16 runs at [`432fe25ee`](https://github.com/wjhuang88/talos/commit/432fe25ee57655e5410248f5d1c3c79c0eb249bd).
+All eight button and replacement sequences, 56 refusals and eight
+recoveries gave the same results. The action implementation was
+unchanged. These checks used the local model fixture and simulated
+login. We did not contact a live provider.
+
+| Combined build | SHA-256 |
+|---|---|
+| GNU CLI | `768e360eae3336f7602dd239c416eaafe97a6d449e9eb656698fd61302b336e3` |
+| GNU SDK client | `056e5a2fe226c1d4d3325aa7e5755b74cca9bfd0ce7e89b93c6b80a67eb52d4f` |
+| musl CLI | `a3064be1c8b217ab7f884aca227a7a1310aaae6fd039ef02bb4648ea84db3007` |
+| musl SDK client | `7fb91492f87cab2de39f4a5501b14ef81c6ee0e5c4ca851049c166d7c45c78ac` |
+
+The mainline verification completes A through D.
+For a regression, use the mainline commit and the pinned build
+instructions above. Stop and reconcile any uncertain effect before
+restarting. Keep real login transitions, interactive ARM Linux and
+macOS device qualification, adapter changes and release with
+[plugin #210](https://github.com/wjhuang88/talos-plugins/issues/210).

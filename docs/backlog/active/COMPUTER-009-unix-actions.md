@@ -1,6 +1,6 @@
 # COMPUTER-009 Use approved controls on Linux and macOS in chat
 
-Status: Review
+Status: Complete
 
 Source: [#1629](https://github.com/wjhuang88/talos/issues/1629)
 
@@ -14,7 +14,7 @@ ordinary 0.1.0 tasks and Windows behavior. Keep setup off by default.
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | I445 COMPUTER-009 A through D, opt-in Linux and macOS semantic actions in TUI and SDK chat |
@@ -22,8 +22,8 @@ ordinary 0.1.0 tasks and Windows behavior. Keep setup off by default.
 | Source Issue | #1629 |
 | Governance Claim PR | #1630 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Sole maintainer delegation for unattended host work. Require independent technical, API, permission and security reviews and a separate merge decision per candidate. |
-| Implementation PR | Not started |
+| Authorization Evidence | Sole maintainer delegation for unattended host work. [Technical, API, permission and security reviews](https://github.com/wjhuang88/talos/pull/1631#issuecomment-8239825942), [CI](https://github.com/wjhuang88/talos/actions/runs/52873109451) and [separate decision](https://github.com/wjhuang88/talos/pull/1631#issuecomment-8241324452) for #1631. |
+| Implementation PR | #1631 |
 | Last Updated | 2026-12-31 |
 | Handoff / Release Condition | Verify both host clients and record platform evidence and limits. Keep device qualification and release with talos-plugins#210. |
 
@@ -80,7 +80,17 @@ The TUI and Rust task API both require explicit action setup and
 separate application and effect approval. The isolated X11 and Wayland
 runs checked both clients under GNU and musl with the initial Linux
 handoff and the [replacement build](https://github.com/wjhuang88/talos-plugins/pull/221).
-A lost receipt required independent reconciliation. Keep this item in
-Review until native host CI, independent reviews and the main branch
-result are verified. Real login and device checks remain with
+A lost receipt required independent reconciliation without replay.
+
+## Verified merge
+
+Completion Commit: ed610f78e0c3dbe52e566d9d1457b3b55a5de567
+
+[PR #1631](https://github.com/wjhuang88/talos/pull/1631) delivered A through D. [I445](../../iterations/I445-unix-computer-actions.md#verified-merge)
+records the revisions, verification and limits. The mainline TUI
+and an external Rust host both passed on isolated x86_64 Linux with
+local 0.2.0 builds. On both CPU architectures for Linux and macOS,
+native jobs verified selection, approval and session cleanup without
+enumerating windows. Windows regression checks also passed. Keep
+real device and distribution work in
 [plugin #210](https://github.com/wjhuang88/talos-plugins/issues/210).
