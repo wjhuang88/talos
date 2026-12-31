@@ -368,10 +368,10 @@ impl Agent {
         policy: &ToolPresentationPolicy,
         presented_tool_names: &std::collections::HashSet<String>,
         private_tokens: &mut PrivateTokens,
+        read_image_quota: &std::sync::atomic::AtomicUsize,
     ) -> AgentResult<(Vec<ToolExecutionResult>, Vec<ContentPart>)> {
         let mut results = Vec::with_capacity(calls.len());
         let mut all_parts: Vec<ContentPart> = Vec::new();
-        let read_image_quota = std::sync::atomic::AtomicUsize::new(0);
         for pending in calls {
             let mut visible_call = pending.call.clone();
             private_tokens.project_value(&mut visible_call.input);
@@ -388,7 +388,7 @@ impl Agent {
                     user_intent,
                     policy,
                     presented_tool_names,
-                    &read_image_quota,
+                    read_image_quota,
                     private_tokens,
                 )
                 .await?
@@ -812,12 +812,14 @@ impl Agent {
             ));
         }
         call.input = crate::permission_pipeline::normalize_permission_input(&call.name, call.input);
-        if stage() == Stage::AfterCorrection
+        // Check the actual permission input. Path normalization can expose
+        // whitespace that the earlier projection did not trim.
+        if stage() != Stage::Ordinary
             && self.execution_ledger.overlaps(
                 hook_ctx.turn_id,
                 &call.id,
                 Some(&crate::repetition::Key::new(&call, None)),
-                true,
+                !bound,
             )
         {
             return Err(AgentError::HookDenied(

@@ -2103,6 +2103,9 @@ impl Agent {
             let assistant_index = messages.len();
             messages.push(assistant_msg);
 
+            // ADR-051 applies to the whole response even when cancellation
+            // snapshots require processing its calls one at a time.
+            let read_image_quota = std::sync::atomic::AtomicUsize::new(0);
             let tool_results = if denied_desktop_batch {
                 let mut results = Vec::new();
                 for call in &effective_tool_calls {
@@ -2144,7 +2147,7 @@ impl Agent {
                 let tx = event_tx.as_ref().unwrap_or(&silent_tx);
                 let mut results = Vec::new();
                 for call in &effective_tool_calls {
-                    if let Some((name, arguments)) = original_calls.remove(&call.id) {
+                    let outcome = if let Some((name, arguments)) = original_calls.remove(&call.id) {
                         let mut visible_call = call.clone();
                         private_tokens.project_value(&mut visible_call.input);
                         let _ =
@@ -2174,52 +2177,72 @@ impl Agent {
                         {
                             turn.revoke();
                         }
-                        let result = match self
-                            .observe_tool_result(
-                                &hook_ctx,
-                                call,
-                                output.output.result,
-                                &mut failures,
-                                Some(tx),
-                                &mut messages,
-                                &mut private_tokens,
-                                desktop.is_some() && call.name == "computer",
-                            )
-                            .await
-                        {
-                            Ok(result) => result,
-                            Err(error) => break 'turn_loop (Err(error), TurnStatus::Denied),
-                        };
-                        pending_continuation_parts.extend(output.output.next_provider_parts);
-                        pending_images.extend(output.images);
-                        results.push(result);
+                        self.observe_tool_result(
+                            &hook_ctx,
+                            call,
+                            output.output.result,
+                            &mut failures,
+                            Some(tx),
+                            &mut messages,
+                            &mut private_tokens,
+                            desktop.is_some() && call.name == "computer",
+                        )
+                        .await
+                        .map(|result| {
+                            pending_continuation_parts.extend(output.output.next_provider_parts);
+                            pending_images.extend(output.images);
+                            results.push(result);
+                        })
                     } else {
                         let pending = self.pending_calls_with_provenance(
                             std::slice::from_ref(call),
                             &turn_tool_calls,
                         );
-                        match self
-                            .execute_tools_for_ui_with_presentation(
-                                preparation.as_ref(),
-                                &hook_ctx,
-                                &pending,
-                                &mut failures,
-                                tx,
-                                &mut messages,
-                                user_intent.as_deref(),
-                                &active_tool_presentation_policy,
-                                &active_presented_tool_names,
-                                &mut private_tokens,
-                            )
-                            .await
-                        {
-                            Ok((result, parts)) => {
-                                results.extend(result);
-                                pending_continuation_parts.extend(parts);
-                            }
-                            Err(error) => break 'turn_loop (Err(error), TurnStatus::Denied),
+                        self.execute_tools_for_ui_with_presentation(
+                            preparation.as_ref(),
+                            &hook_ctx,
+                            &pending,
+                            &mut failures,
+                            tx,
+                            &mut messages,
+                            user_intent.as_deref(),
+                            &active_tool_presentation_policy,
+                            &active_presented_tool_names,
+                            &mut private_tokens,
+                            &read_image_quota,
+                        )
+                        .await
+                        .map(|(result, parts)| {
+                            results.extend(result);
+                            pending_continuation_parts.extend(parts);
+                        })
+                    };
+                    let withheld = match outcome {
+                        Ok(()) => None,
+                        Err(error) if !bound_batch => {
+                            break 'turn_loop (Err(error), TurnStatus::Denied);
                         }
-                    }
+                        Err(error) => {
+                            // A hook may reject a receipt after dispatch. The
+                            // ledger alone determines whether a pair exists.
+                            let Some(result) = self
+                                .execution_ledger
+                                .withheld_receipt(hook_ctx.turn_id, call)
+                            else {
+                                break 'turn_loop (Err(error), TurnStatus::Denied);
+                            };
+                            messages.push(Message::Tool {
+                                result: result.clone(),
+                            });
+                            let _ = tx.send(AgentEvent::ToolResult {
+                                result,
+                                todo_presentation: None,
+                            });
+                            Some(AgentError::HookDenied(
+                                "tool receipt rejected. Check the recorded outcome before continuing.".into(),
+                            ))
+                        }
+                    };
                     if bound_batch {
                         if let Message::Assistant { tool_calls, .. } =
                             &mut messages[assistant_index]
@@ -2239,6 +2262,9 @@ impl Agent {
                                 TurnStatus::UnexpectedEvent,
                             );
                         }
+                    }
+                    if let Some(error) = withheld {
+                        break 'turn_loop (Err(error), TurnStatus::Denied);
                     }
                 }
                 results
@@ -2265,6 +2291,7 @@ impl Agent {
                         &active_tool_presentation_policy,
                         &active_presented_tool_names,
                         &mut private_tokens,
+                        &read_image_quota,
                     )
                     .await
                 {

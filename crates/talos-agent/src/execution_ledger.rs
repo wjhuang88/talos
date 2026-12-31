@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use crate::repetition::Key as Operation;
-use talos_core::message::ToolCall;
+use talos_core::message::{MessageToolResult, ToolCall};
 use talos_plugin::TurnId;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -118,9 +118,13 @@ impl ExecutionLedger {
         if let Some(previous) = records.get(&key) {
             return Err(previous.replay_error(&operation));
         }
-        if crate::tool_recovery::stage() == crate::tool_recovery::Stage::AfterCorrection
+        use crate::tool_recovery::{Stage, stage};
+        let stage = stage();
+        if stage != Stage::Ordinary
             && records.iter().any(|(prior, record)| {
-                prior.turn == key.turn && record.protected && record.operation == operation
+                prior.turn == key.turn
+                    && (stage == Stage::Bound || record.protected)
+                    && record.operation == operation
             })
         {
             return Err(ReservationError::AlreadyReserved);
@@ -197,7 +201,27 @@ impl ExecutionLedger {
         }
     }
 
-    #[cfg(test)]
+    /// A result hook can reject a receipt after the tool returned. Keep
+    /// the actual disposition without revealing either version of the output.
+    /// A pre-admission refusal must never manufacture a successful result.
+    pub(crate) fn withheld_receipt(
+        &self,
+        turn: TurnId,
+        call: &ToolCall,
+    ) -> Option<MessageToolResult> {
+        let confirmed = self.state(turn, call)? == State::Completed;
+        Some(MessageToolResult {
+            tool_use_id: call.id.clone(),
+            is_error: !confirmed,
+            content: if confirmed {
+                "Tool reported success. Output withheld. Do not repeat this operation."
+            } else {
+                "Tool outcome unknown. Output withheld. Verify before continuing."
+            }
+            .into(),
+        })
+    }
+
     fn state(&self, turn: TurnId, call: &ToolCall) -> Option<State> {
         let key = Key {
             turn,
@@ -222,6 +246,29 @@ mod tests {
             name: "write_file".into(),
             input,
         }
+    }
+
+    #[tokio::test]
+    async fn bound_reservation_rechecks_the_actual_operation() {
+        use crate::tool_recovery::{STAGE, Stage};
+        let ledger = ExecutionLedger::default();
+        let turn = TurnId::new();
+        let once = call("first", json!({"path":"a"}));
+        let replay = call("second", once.input.clone());
+        ledger.reserve(turn, &once).expect("admitted");
+        ledger.complete(turn, &once, true);
+        STAGE
+            .scope(std::cell::Cell::new(Stage::Bound), async {
+                assert_eq!(
+                    ledger.reserve(turn, &replay),
+                    Err(ReservationError::AlreadyReserved)
+                );
+                assert!(ledger.withheld_receipt(turn, &replay).is_none());
+                assert!(ledger.reserve(TurnId::new(), &replay).is_ok());
+            })
+            .await;
+        // The ordinary repetition policy is unchanged outside correction.
+        ledger.reserve(turn, &replay).expect("ordinary new id");
     }
 
     #[test]

@@ -12,6 +12,7 @@ mod search_disposition;
 mod session_computer;
 mod todo_auto;
 mod tool_failures;
+mod tool_recovery;
 mod write_auto;
 use std::path::PathBuf;
 use std::sync::Arc;

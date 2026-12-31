@@ -27,14 +27,20 @@ authorize execution. Cancellation remains available through the session.
 Limit the affected batch to 16 calls to bound temporary feedback,
 comparisons and the number of cancellation snapshots. Serialize
 dispatch within these batches. Record each completed pair before the
-next approval. Keep mixed Computer responses ineligible even if only
-one valid call survives. Do not split private signed continuations. This local policy leaves the ordinary turn
-count unchanged. Apply normal context admission after adding the report.
+next approval. Share the single image quota across the whole response.
+Keep mixed Computer responses ineligible even if only one valid call
+survives. Do not split private signed continuations. This local policy
+leaves the ordinary turn count unchanged. Apply normal context admission
+after adding the report.
 Require fresh IDs and preserve the order of the rejected indices.
 Reject hook redirection or skipping during the bound batch.
 
 Use the existing execution ledger with the repetition key for the actual
-admitted input. Mark all operations admitted through correction as protected
+admitted input. Check again after final normalization before approval
+and atomically during reservation. If a result hook rejects a receipt
+after dispatch, retain only a fixed statement of the tool's reported
+success or uncertain outcome. Stop before admitting another sibling.
+Mark all operations admitted through correction as protected
 for the rest of that turn. Fresh IDs cannot bypass this check. This is a
 narrow exception to [ADR-135](135-consecutive-tool-calls.md). A new turn
 or unrelated call retains its ordinary repetition rules. A semantically
