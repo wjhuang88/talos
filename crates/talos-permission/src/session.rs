@@ -1,6 +1,7 @@
 //! Explicit in-memory permission Session state and approval fencing.
 
 use std::fmt;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use talos_core::tool::{
@@ -932,12 +933,14 @@ pub struct HumanOnceChallenge {
 pub struct PendingHumanOnce {
     challenge: HumanOnceChallenge,
     binding: Arc<()>,
+    cancelled: Arc<AtomicBool>,
 }
 
 /// Transfer only to the trusted input surface, alongside the immutable review.
 /// Possession identifies the response endpoint, not the person using it.
 #[must_use]
 pub struct HumanOnceResponder {
+    cancelled: Arc<AtomicBool>,
     binding: std::sync::Weak<()>,
     id: Uuid,
     deadline: std::time::Instant,
@@ -956,6 +959,7 @@ impl HumanOnceResponder {
     pub fn allow_once(self, displayed_id: Uuid) -> Result<HumanOnceDecision, GrantError> {
         if displayed_id != self.id
             || self.binding.upgrade().is_none()
+            || self.cancelled.load(Ordering::Acquire)
             || std::time::Instant::now() >= self.deadline
         {
             return Err(GrantError::StaleApproval);
@@ -978,6 +982,15 @@ impl HumanOnceResponder {
 }
 
 impl PendingHumanOnce {
+    /// Returns an idempotent callback for host cancellation or teardown.
+    /// It cannot keep the review alive, approve it, or affect another review.
+    /// Cancellation takes effect at the store. A successful check linearizes
+    /// at its final load, so later execution gates still need their own checks.
+    pub fn cancellation_callback(&self) -> impl Fn() + Send + Sync + 'static + use<> {
+        let cancelled = Arc::clone(&self.cancelled);
+        move || cancelled.store(true, Ordering::Release)
+    }
+
     /// Checks endpoint ownership and freshness once, including after asynchronous delivery.
     /// The host must still authenticate input and bind command evidence. This
     /// result cannot be consumed as an admission proof.
@@ -993,7 +1006,11 @@ impl PendingHumanOnce {
             return Err(GrantError::AdmissionInvalidated);
         }
         self.challenge
-            .check_reply(decision.id, session, request, context, plan)
+            .check_reply(decision.id, session, request, context, plan)?;
+        if self.cancelled.load(Ordering::Acquire) {
+            return Err(GrantError::AdmissionInvalidated);
+        }
+        Ok(())
     }
 }
 
@@ -1003,7 +1020,9 @@ impl HumanOnceChallenge {
     /// can be converted into an endpoint or decision.
     pub fn into_response_pair(self) -> (PendingHumanOnce, HumanOnceResponder) {
         let binding = Arc::new(());
+        let cancelled = Arc::new(AtomicBool::new(false));
         let responder = HumanOnceResponder {
+            cancelled: Arc::clone(&cancelled),
             binding: Arc::downgrade(&binding),
             id: self.request_id(),
             deadline: self.deadline,
@@ -1011,6 +1030,7 @@ impl HumanOnceChallenge {
         (
             PendingHumanOnce {
                 challenge: self,
+                cancelled,
                 binding,
             },
             responder,
@@ -1501,6 +1521,30 @@ mod tests {
         let check = |pending: PendingHumanOnce, decision| {
             pending.check_decision(decision, &state, &request, &ctx, &plan)
         };
+        let (pending, endpoint, id) = issue();
+        let cancel = pending.cancellation_callback();
+        std::thread::spawn(cancel).join().expect("host teardown");
+        assert!(matches!(
+            endpoint.allow_once(id),
+            Err(GrantError::StaleApproval)
+        ));
+
+        let (pending, endpoint, id) = issue();
+        let decision = endpoint.allow_once(id).expect("response in transit");
+        let cancel = pending.cancellation_callback();
+        let (other, other_endpoint, other_id) = issue();
+        cancel();
+        cancel();
+        assert!(matches!(
+            check(pending, decision),
+            Err(GrantError::AdmissionInvalidated)
+        ));
+        check(
+            other,
+            other_endpoint.allow_once(other_id).expect("other response"),
+        )
+        .expect("unrelated review");
+
         let (first, endpoint, id) = issue();
         let (second, other, other_id) = issue();
         let decision = endpoint.allow_once(id).expect("first response");
@@ -1513,8 +1557,10 @@ mod tests {
         let (pending, endpoint, _) = issue();
         assert!(check(pending, endpoint.deny()).is_err());
         let (pending, endpoint, id) = issue();
+        let cancel = pending.cancellation_callback();
         drop(pending);
         assert!(endpoint.allow_once(id).is_err());
+        cancel();
         let (_pending, mut endpoint, id) = issue();
         endpoint.deadline = std::time::Instant::now();
         assert!(endpoint.allow_once(id).is_err());
