@@ -150,7 +150,11 @@ impl Peer {
             command
                 .env_clear()
                 .current_dir(directory.path())
-                .arg("--session")
+                .arg(if target.actions.is_some() {
+                    "--actions"
+                } else {
+                    "--session"
+                })
                 .arg(target.app.pid.to_string())
                 .kill_on_drop(true)
                 .stdout(Stdio::piped())
@@ -453,10 +457,24 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[tokio::test]
     async fn staged_image_survives_launch_and_is_removed_after_reaping() {
+        for actions in [false, true] {
+            check_staged_image(actions).await;
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    async fn check_staged_image(actions: bool) {
         let home = tempfile::tempdir().expect("home");
         let profile = Arc::new(Profile::lock(home.path()).expect("profile"));
         let app = super::super::LocalApplication::inspect(std::process::id()).expect("self");
-        let target = Target::select(Arc::new(app)).expect("target");
+        let mut target = Target::select(Arc::new(app)).expect("target");
+        if actions {
+            use super::super::{Actions, ComputerActionScope, ComputerPackageTarget};
+            target.actions = Some(Arc::new(Actions::new(
+                ComputerActionScope::Act,
+                ComputerPackageTarget::UnixActions,
+            )));
+        }
         let stop = CancellationToken::new();
         let approval = Approval {
             stop: &stop,

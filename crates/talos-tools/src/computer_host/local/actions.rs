@@ -1,6 +1,8 @@
-//! Narrow Windows action profile negotiated after application consent.
+//! Task action profiles negotiated after application consent (ADR-169, ADR-176).
 //! Payloads never extend the legacy v1 result parser (ADR-169).
-use super::{ComputerOutput, Failure, Op, Success, project_metadata, validate_receipt};
+use super::{
+    ComputerOutput, ComputerPackageTarget, Failure, Op, Success, project_metadata, validate_receipt,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -24,7 +26,8 @@ pub enum ComputerActionScope {
     Inspect,
     /// Also ask to overwrite a single unambiguous editable value.
     Replace,
-    /// Also ask for individual invocations and observation-bound input.
+    /// Also ask for individual button invocations. Only the Windows
+    /// action profile can additionally offer observation-bound input.
     Act,
 }
 use ComputerActionScope as Scope;
@@ -93,7 +96,7 @@ fn valid_controls(controls: &[Control]) -> bool {
         })
 }
 
-fn valid_capabilities(caps: &[Cap]) -> bool {
+fn valid_capabilities(caps: &[Cap], target: ComputerPackageTarget) -> bool {
     use Cap::*;
     let required = [
         Capabilities,
@@ -104,8 +107,9 @@ fn valid_capabilities(caps: &[Cap]) -> bool {
         SetValue,
         CloseSession,
     ];
-    caps == required
-        || (caps.starts_with(&required)
+    (target.is_actions() && caps == required)
+        || (target == ComputerPackageTarget::WindowsActions
+            && caps.starts_with(&required)
             && caps[required.len()..] == [Observe, Click, Scroll, TypeText, PressKey])
 }
 
@@ -238,13 +242,15 @@ impl State {
 
 pub(super) struct Actions {
     pub(super) scope: Scope,
+    pub(super) target: ComputerPackageTarget,
     state: Mutex<State>,
 }
 
 impl Actions {
-    pub(super) fn new(scope: Scope) -> Self {
+    pub(super) fn new(scope: Scope, target: ComputerPackageTarget) -> Self {
         Self {
             scope,
+            target,
             state: Mutex::default(),
         }
     }
@@ -433,7 +439,9 @@ impl Actions {
                 let result: Success = decode(text, &SCHEMA)?;
                 validate_receipt(op, &result).map_err(|_| INVALID)?;
                 match &result {
-                    Success::Capabilities(caps) if s.permits(op) && valid_capabilities(caps) => {
+                    Success::Capabilities(caps)
+                        if s.permits(op) && valid_capabilities(caps, self.target) =>
+                    {
                         s.capabilities = caps.clone()
                     }
                     Success::SessionOpened(id) if s.permits(op) && !id.is_nil() => {

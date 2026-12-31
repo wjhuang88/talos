@@ -101,9 +101,7 @@ impl Binding {
         let state = {
             let guard = self.slot.lock().map_err(|_| anyhow::anyhow!(CLEANUP))?;
             match guard.as_ref() {
-                None if talos_plugin::archive::computer_target()
-                    == Some("x86_64-pc-windows-msvc") =>
-                {
+                None if talos_plugin::archive::computer_target().is_some() => {
                     "Computer is off. Use /computer setup for task requests, /computer actions SHA256 PATH for a trusted local 0.2.0 package or /computer enable for manual selection."
                 }
                 None => {

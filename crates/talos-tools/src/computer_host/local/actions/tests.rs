@@ -39,7 +39,12 @@ fn caps() -> Vec<Cap> {
 }
 
 fn ready(scope: Scope, vision: bool) -> Actions {
-    let actions = Actions::new(scope);
+    let target = if vision {
+        ComputerPackageTarget::WindowsActions
+    } else {
+        ComputerPackageTarget::UnixActions
+    };
+    let actions = Actions::new(scope, target);
     let mut capabilities = caps();
     if vision {
         capabilities.extend([
@@ -98,7 +103,7 @@ fn extended_capabilities_never_relax_the_legacy_protocol() {
         let mut invalid = caps();
         invalid.push(other);
         assert!(
-            Actions::new(Scope::Act)
+            Actions::new(Scope::Act, ComputerPackageTarget::WindowsActions)
                 .accept(
                     &Op::Capabilities {},
                     &json!({"capabilities":invalid}).to_string(),
@@ -107,6 +112,65 @@ fn extended_capabilities_never_relax_the_legacy_protocol() {
                 .is_err()
         );
     }
+}
+
+#[test]
+fn unix_profile_requires_exact_order_and_never_accepts_pixels() {
+    let extended = [
+        Cap::Observe,
+        Cap::Click,
+        Cap::Scroll,
+        Cap::TypeText,
+        Cap::PressKey,
+    ];
+    assert!(valid_capabilities(
+        &caps(),
+        ComputerPackageTarget::WindowsActions
+    ));
+    for legacy in [
+        ComputerPackageTarget::Host,
+        ComputerPackageTarget::StaticMusl,
+    ] {
+        assert!(!valid_capabilities(&caps(), legacy));
+    }
+    let mut extra = caps();
+    extra.extend(extended);
+    let mut reordered = caps();
+    reordered.swap(4, 5);
+    let mut legacy = caps();
+    legacy.remove(4);
+    for invalid in [extra, reordered, legacy] {
+        let actions = Actions::new(Scope::Act, ComputerPackageTarget::UnixActions);
+        let result = json!({"capabilities":invalid});
+        assert!(
+            actions
+                .accept(&Op::Capabilities {}, &result.to_string(), Instant::now())
+                .is_err()
+        );
+        assert!(!actions.permits(&Op::OpenSession {}));
+    }
+
+    let actions = ready(Scope::Act, false);
+    actions.allow_vision();
+    assert!(!actions.can_capture());
+    assert!(!actions.permits(&Op::Observe(window())));
+    assert!(
+        actions
+            .accept(&Op::Observe(window()), &visual(), Instant::now())
+            .is_err()
+    );
+    assert!(
+        actions
+            .accept(&Op::ObserveSemantic(window()), &visual(), Instant::now())
+            .is_err()
+    );
+    assert!(
+        actions
+            .available()
+            .iter()
+            .all(|cap| !extended.contains(cap))
+    );
+    assert!(!actions.permits(&scroll(0, 1)));
 }
 
 #[test]
@@ -241,7 +305,7 @@ fn schema_tracks_negotiation_grants_and_one_consumable_snapshot() {
         assert!(validator.is_valid(&json!({"application":"App","intent":"act"})));
         assert_eq!(
             validator.is_valid(&json!({"application":"App","intent":"act_with_vision"})),
-            images
+            images && actions.target == ComputerPackageTarget::WindowsActions
         );
         let ops = schema["$defs"]["ComputerOperation"]["oneOf"]
             .as_array()
@@ -420,7 +484,10 @@ fn mismatched_receipts_do_not_admit_images_or_partial_capabilities() {
     ] {
         let mut list = caps();
         list.extend(extra);
-        assert!(!valid_capabilities(&list));
+        assert!(!valid_capabilities(
+            &list,
+            ComputerPackageTarget::WindowsActions
+        ));
     }
     for bad in [
         visual().replace("scale_milli", "scale"),

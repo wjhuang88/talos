@@ -27,6 +27,8 @@
 //!   can request a same-CPU static musl executable via
 //!   `computer_host::local::ComputerTasks::setup_for` for task access or
 //!   `computer_host::local::LocalComputer::select_application_for` for manual selection.
+//!   For 0.2.0 chat actions, `computer_host::local::ComputerTasks::setup_actions`
+//!   selects static musl on Linux and native packages on macOS and Windows.
 //! - `coding`: all capability features used by the Talos CLI product.
 //!
 //! Cargo features control which code and dependencies are compiled. They never

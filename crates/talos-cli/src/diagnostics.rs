@@ -59,6 +59,15 @@ pub(crate) fn run_diagnostics_command(command: DiagnosticsCommand) -> Result<()>
                         println!(
                             "Use /computer actions SHA256 PATH with a trusted local 0.2.0 package for an isolated test window. Capture and sharing require separate consent."
                         );
+                    } else {
+                        let build = if cfg!(target_os = "linux") {
+                            "a same-CPU static musl build"
+                        } else {
+                            "a matching native macOS build"
+                        };
+                        println!(
+                            "For semantic controls only, use /computer actions SHA256 PATH with a trusted local 0.2.0 package. Choose {build}. No screenshots or gestures."
+                        );
                     }
                     #[cfg(target_os = "linux")]
                     if crate::bundle::computer::current().is_some() {

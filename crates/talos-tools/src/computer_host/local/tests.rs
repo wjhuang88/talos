@@ -60,3 +60,51 @@ fn reject_malformed_wrong_or_ambiguous_receipts() {
     assert!(receipt(&Op::ListWindows { session: id }, &duplicate).is_err());
     assert!(receipt(&Op::Capabilities {}, r#"{"capabilities":["observe"]}"#).is_err());
 }
+
+#[tokio::test]
+async fn manual_selection_cannot_supply_an_action_profile() {
+    let (_root, home) = profile::test_home();
+    let app = Arc::new(LocalApplication::inspect(std::process::id()).expect("same user"));
+    for target in [
+        ComputerPackageTarget::UnixActions,
+        ComputerPackageTarget::WindowsActions,
+    ] {
+        assert!(matches!(
+            LocalComputer::select_application_for(
+                &home,
+                PathBuf::new(),
+                String::new(),
+                app.clone(),
+                target
+            )
+            .await,
+            Err(SelectionError::Package)
+        ));
+        assert!(!home.join(".talos/computer").exists());
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn action_bus_is_one_local_endpoint() {
+    for addr in [
+        "unix:path=/run/user/1000/bus",
+        "unix:abstract=/tmp/example,guid=0123456789abcdef0123456789abcdef",
+    ] {
+        assert!(local_action_bus(addr));
+    }
+    for addr in [
+        "unix:",
+        "unix:path=relative",
+        "unix:abstract=",
+        "unix:dir=/tmp",
+        "unix:path=/x,guid=",
+        "unix:path=/x,abstract=other",
+        "unix:path=/x;tcp:host=other",
+        "tcp:host=other",
+        "unixexec:path=/bin/false",
+        "unix:path=/tmp/bus\n",
+    ] {
+        assert!(!local_action_bus(addr), "{addr:?}");
+    }
+}

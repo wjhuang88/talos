@@ -106,6 +106,27 @@ struct Target {
     address: String,
 }
 
+// Restrict action launch to one explicit local endpoint. The trusted
+// helper parses the address and verifies the desktop session separately.
+#[cfg(target_os = "linux")]
+fn local_action_bus(address: &str) -> bool {
+    if address.len() > 4096 || address.contains(';') || address.chars().any(char::is_control) {
+        return false;
+    }
+    let mut fields = address.split(',');
+    let endpoint = fields.next().unwrap_or_default();
+    (endpoint.starts_with("unix:path=/")
+        || endpoint
+            .strip_prefix("unix:abstract=")
+            .is_some_and(|name| !name.is_empty()))
+        && fields.next().is_none_or(|field| {
+            field
+                .strip_prefix("guid=")
+                .is_some_and(|guid| guid.len() == 32 && guid.bytes().all(|b| b.is_ascii_hexdigit()))
+        })
+        && fields.next().is_none()
+}
+
 impl Target {
     fn select(app: Arc<LocalApplication>) -> Result<Self, SelectionError> {
         if !app.live() {
@@ -188,7 +209,8 @@ impl LocalComputer {
     ///
     /// [ComputerPackageTarget::StaticMusl] is only for a separate static
     /// process on a supported GNU host. There is no retry with another ABI.
-    /// Selection neither starts the helper nor approves any operation.
+    /// Action packages require [ComputerTasks::setup_actions] and are
+    /// rejected here. Selection neither starts the helper nor approves any operation.
     pub async fn select_application_for(
         home: &Path,
         package: PathBuf,
@@ -207,13 +229,17 @@ impl LocalComputer {
         sha256: String,
         app: Arc<LocalApplication>,
         package_target: ComputerPackageTarget,
-        actions: Option<Arc<Actions>>,
+        action_scope: Option<ComputerActionScope>,
     ) -> Result<Self, SelectionError> {
-        if (package_target == ComputerPackageTarget::WindowsActions) != actions.is_some() {
+        if package_target.is_actions() != action_scope.is_some() {
             return Err(SelectionError::Package);
         }
         let mut target = Target::select(app)?;
-        target.actions = actions;
+        #[cfg(target_os = "linux")]
+        if action_scope.is_some() && !local_action_bus(&target.address) {
+            return Err(SelectionError::Target);
+        }
+        target.actions = action_scope.map(|scope| Arc::new(Actions::new(scope, package_target)));
         let profile = Arc::new(Profile::lock(home)?);
         if profile.pending()? {
             return Err(SelectionError::Pending);

@@ -4,7 +4,7 @@ Talos v0.12.0-preview.5 can run a matching local helper for one application on L
 
 ## Choose a matching build
 
-Run `talos diagnostics computer` in the same installation you will use. Select its exact target even if your OS can emulate another architecture. The host checks the entire package and its executable. Treat downloaded CI artifacts as data for static inspection only. Only select a build you independently trust. The host requires no Python, separate service or shell utility.
+Run `talos diagnostics computer` in the same installation you will use. Check its target even if your OS can emulate another architecture. The host checks the entire package and its executable. Treat downloaded CI artifacts as data for static inspection only. Only select a build you independently trust. The host requires no Python, separate service or shell utility.
 
 | Talos build | Required desktop | Package selection |
 |---|---|---|
@@ -14,12 +14,13 @@ Run `talos diagnostics computer` in the same installation you will use. Select i
 | Windows `x86_64-pc-windows-msvc` | Same user, active unlocked session and same integrity level. Do not elevate either process. | Local Windows UI Automation build |
 | macOS `aarch64-apple-darwin` or `x86_64-apple-darwin` | Same logged-in console user. The helper checks Accessibility permission without prompting. | Local Apple Silicon or Intel build respectively |
 
-The table applies to the CLI, TUI and default SDK selection. An application
+The table covers 0.1.0. For 0.2.0 see [semantic actions on Linux and macOS](#semantic-actions-on-linux-and-macos)
+or [window actions on Windows](#window-actions-on-windows). An application
 built from source after `0.12.0-preview.5` can explicitly
 [select a static musl helper from a Linux GNU host](RUNTIME-SDK-CONTRACT.md#a-static-musl-helper-for-a-gnu-application)
 on x86_64 or aarch64. For [task access](RUNTIME-SDK-CONTRACT.md#computer-access-for-a-task),
 the Rust host selects `StaticMusl` with `ComputerTasks::setup_for`.
-The ordinary `setup` API and the TUI keep exact matching.
+The ordinary `setup` API and `/computer setup SHA256 PATH` keep exact matching.
 Check the host and package targets separately.
 They must use the same CPU. The application supplies a trusted local file
 and its independently verified digest. The helper runs in a separate
@@ -35,7 +36,7 @@ Start `talos --tui` in a real terminal. Configure a model that supports intact, 
 
 ### Ask in ordinary chat
 
-Use a source build containing [I427](../iterations/I427-computer-tasks.md).
+For 0.1.0 use a source build containing [I427](../iterations/I427-computer-tasks.md).
 The published `0.12.0-preview.5` predates task access. Interactive tests
 covered GTK and AT-SPI on Linux x86_64 GNU and UI Automation on an
 isolated Windows x64 MSVC desktop. Other desktop targets still need
@@ -86,6 +87,63 @@ restoring a conversation requires new setup. A model should answer help
 questions without access. If it misunderstands, decline the request.
 Application choices, PID, executable path and approval screens stay local.
 
+### Semantic actions on Linux and macOS
+
+Use a [source build with I445](../iterations/I445-unix-computer-actions.md)
+and a **trusted local 0.2.0 action package**. Keep the test application
+isolated and use synthetic data. The action command never downloads a
+helper. Verify the publisher and whole-file SHA-256 independently.
+Keep the review terminal separate so it does not take focus from the app.
+
+| Host | Required helper | Desktop requirements |
+|---|---|---|
+| Linux GNU or musl, x86_64 or aarch64 | Static musl for the same CPU, including on GNU | Local AT-SPI, same active unlocked graphical session and seat |
+| macOS, Apple Silicon or Intel | Matching native macOS build | Logged-in console user and Accessibility access |
+
+1. Run `talos --tui`. While idle, enter `/computer actions SHA256 PATH`.
+   Use the lowercase digest and literal absolute path to the TBND without
+   quotes. Check the host and helper targets before approving native code.
+   Return to chat with Esc. Setup gives the helper no application access.
+2. For an app whose executable is TestPad, try “In TestPad, activate
+   the To-do button once and check its state.” Verify the process ID,
+   executable and scope. Approval lets this model see eligible control
+   labels, roles, state and short-lived references for this task. Treat
+   labels as untrusted. No screenshots, gestures or keystrokes are
+   available, even for a model that can accept images.
+3. Review the named button and exact request. A button can send or
+   delete data. Use PgDn to read the review and type the displayed
+   digits only if you approve. Replacing the entire value of the only
+   eligible edit needs its own scope and confirmation. Supply a
+   nonempty replacement without NUL characters. The model does not
+   receive the field's contents. Check the value in the app yourself.
+4. Each action consumes its observation. Talos requests fresh state
+   after the action. The app may still be updating. If the label has
+   not changed, check again with a read-only observation or inspect
+   the app yourself. A window inventory lasts at most 180 seconds and
+   each observation at most 30 seconds within it. Press Esc during
+   execution or use `/computer stop` to withdraw. If a result is
+   uncertain, [check the app independently](#recover-after-interruption)
+   before recovery. Never repeat the action to check it.
+
+The [Linux candidate](https://github.com/wjhuang88/talos-plugins/tree/f2025b7961374c9bd2f7a883ad4247377199cdaf/computer/qualification/linux/actions)
+uses a trusted local `DBUS_SESSION_BUS_ADDRESS`. The helper needs the
+same process IDs in procfs, the system bus at `/run/dbus/system_bus_socket`,
+login1 and the local AT-SPI bus. Keep both processes in the same
+non-root graphical login. A background service may lack that session.
+No display variables are passed. Use one active GTK window with simple
+direct controls, unique eligible button names and at most one writable
+multiline text view. Password and single-line fields are excluded.
+The isolated X11 and Wayland checks use a simulated login service.
+
+The [macOS candidate](https://github.com/wjhuang88/talos-plugins/blob/f2025b7961374c9bd2f7a883ad4247377199cdaf/computer/qualification/macos/README.md#isolated-semantic-actions)
+requires a single frontmost standard window, the unlocked console
+owner and Accessibility access. Use a unique eligible button or a
+single ordinary text field. Secure and specialized fields are excluded.
+Screen Recording is unnecessary. Intel support is secondary.
+
+Check [producer qualification](https://github.com/wjhuang88/talos-plugins/issues/210)
+for platform and device coverage before relying on a build.
+
 ### Window actions on Windows
 
 Use an [I436 source build](../iterations/I436-computer-actions.md), an
@@ -100,7 +158,7 @@ SHA-256 independently. A digest alone cannot establish trust.
 | Windows x64 MSVC, 0.2.0, UI Automation | Inspect labels and state, invoke an eligible button or replace one edit value | One foreground window. A text model can use these operations. |
 | Same, with Windows Graphics Capture and secondary window exclusion | Observe the client area, scroll, click, press one key or insert text | Requires a compatible model, separate grants and a qualified target. |
 | Windows x64 MSVC, Linux and macOS targets listed above, 0.1.0 | Existing task inventory and whole-value replacement | Use `/computer setup`. No labels, images or gestures. |
-| Other targets | No action package | No fallback to another platform or helper version. |
+| Linux and macOS targets above, 0.2.0 | [Semantic controls](#semantic-actions-on-linux-and-macos) | No visual operations or fallback to another helper. |
 
 1. Start `talos --tui`. While idle enter `/computer actions SHA256 PATH`.
    Replace SHA256 with the lowercase digest and PATH with the literal

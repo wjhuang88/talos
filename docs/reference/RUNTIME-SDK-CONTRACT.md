@@ -270,12 +270,24 @@ cargo test --locked -p talos-runtime --test i427_computer_tasks
 
 ### Window actions for a task
 
-Use [the same local trust and isolation checks](COMPUTER.md#window-actions-on-windows)
-for a Windows x64 MSVC 0.2.0 action build. This SDK entry point takes
-the independently checked digest of that local package. Register the
-tool once in an otherwise ordinary conversation. A host using a text
-model should pass `ImageInputCapability::Unsupported`. Leave uncertain
-support at `Unknown`.
+Use an independently trusted local 0.2.0 action package and its verified
+whole-file digest. Register the tool once per conversation. Check
+`tasks.package_target()` during private setup review. The host selects
+the target explicitly and cannot fall back to another package.
+
+- [Linux and macOS](COMPUTER.md#semantic-actions-on-linux-and-macos)
+  use `ComputerPackageTarget::UnixActions`. On Linux GNU and musl both
+  require static musl for the same CPU. On macOS use a matching native
+  build. Both are limited to x86_64 and aarch64 and semantic controls.
+- [Windows x64 MSVC](COMPUTER.md#window-actions-on-windows) uses
+  `ComputerPackageTarget::WindowsActions`. Only this profile permits
+  separately approved visual operations. Pass
+  `ImageInputCapability::Unsupported` for a text model and `Unknown`
+  for uncertain support.
+
+`setup_actions` selects the corresponding profile for this build.
+For explicit selection pass that variant to `ComputerTasks::setup_for`.
+Manual selection rejects both variants. Neither selects a 0.1.0 helper.
 
 ```rust
 use std::{path::{Path, PathBuf}, sync::Arc};
@@ -315,15 +327,20 @@ user just reviewed. Close stale dialogs and discard unanswered senders.
 | `Disclose` | Independently approve sharing those images with this model. Explain provider retention. Declining either visual decision leaves semantic access. |
 | `Action` | Check the app, effect and entire escaped request, including reference, coordinates, key or literal. Keep approval separate from the target desktop. |
 
-The action profile adds `act`, `inspect_with_vision` and `act_with_vision`
-to the access vocabulary. Only `replace` can propose an overwrite.
+Action setup adds `act` for eligible button invocations. Only `replace`
+can propose an overwrite. Linux and macOS reject `inspect_with_vision`
+and `act_with_vision` even if the model accepts images. Neither `Capture`
+nor `Disclose` occurs on those paths. Windows offers the two visual
+intents to an image-capable model.
 The runtime requests capabilities after consent, opens the session and
 narrows the operation schema on each round. Use `list_windows` then
 `observe_semantic` to locate controls. A visual intent can prompt for
 both decisions at the first semantic observation. Only `observe` supplies
 a pixel basis. Use one original call per response. Each successful
-effect returns a **new observation** for verification. On loss of a
-receipt or a failed check, stop and reconcile independently. Use the
+effect returns a **new observation** for verification. A GTK button
+can update after that observation. Check again with a read-only
+observation if needed. Never repeat the effect. On loss of a receipt
+or a failed check, stop and reconcile independently. Use the
 same takeover and shutdown sequence as for 0.1.0.
 
 Custom providers must preserve the original bytes via
