@@ -18,12 +18,12 @@
 | Source Issue | #1638 |
 | Governance Claim PR | #1639 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Maintainer authorized issue intake and preparation of this proposal on 2026-12-31. Parallel activation and merge require a separate decision on #1639. |
+| Authorization Evidence | Maintainer authorized issue intake and preparation of this proposal on 2026-12-31. The maintainer separately authorized parallel activation, governance merge and offline development. #1639 merged at 90e09f9c after CI #6551 and independent review. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-31 |
 | Handoff / Release Condition | Activate only on #1639 merge. Close after verified delivery and reconciliation or record an explicit blocker and handoff. |
 
-This proposal takes effect only when #1639 merges into main. No implementation branch before activation.
+The #1639 merge activated I447. Runtime changes require design review. No implementation merge or live AWS calls authorized.
 
 ## Selection and dependencies
 
@@ -44,3 +44,29 @@ Use synthetic offline fixtures only. Run cargo fmt --all -- --check, cargo test 
 ## Execution record
 
 2026-12-31 — Intake and proposed activation only. No runtime changes or implementation acceptance.
+
+## Offline checkpoint (2026-12-31)
+
+The approved governance merge at 90e09f9c started the offline phase.
+The original Bedrock baseline passed 25 tests. Adding the synthetic
+consecutive_signatures_use_only_the_supplied_session case brought that run
+to 26 and the Provider library total to 406. It checks two temporary identities
+and one static identity on fresh requests, not file rotation or resolver use.
+
+After workspace recovery the design and signer case were reconstructed on
+4f9bc9c5. The Provider sources were unchanged from 90e09f9c. Independent review
+of the earlier draft identified signing-copy lifetime, replacement races and
+signature timing as review points. The revised [proposal](../backlog/active/PROVIDER-003-E-bedrock-credentials.md#offline-design-proposal-2026-12-31)
+records these and the outer retry boundary. Four standalone signing-window
+tests passed. No production admission change, new credential source or live
+AWS validation.
+
+The final Bedrock filter passed 30/30 and the locked offline Provider library
+suite passed 410/410. Reused the existing signed denial and redirect tests.
+Formatting, diff and project governance checks passed. Claim validation
+reported two unrelated SEARCH warnings. These checks validate fixtures and
+the timing model only. Actual dispatch does not enforce the proposed limits.
+
+The independent review of the reconstructed candidate identified a Windows
+clock precision issue. The signing tests now use a one-millisecond step on
+both sides of the proposed bounds. This change does not relax any limit.

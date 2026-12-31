@@ -134,6 +134,9 @@ fn sign_request(
 }
 
 #[cfg(test)]
+mod signing_window;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -162,6 +165,53 @@ mod tests {
                 "SignedHeaders=host;x-amz-date, Signature=5da7c1a2acd57cee7505fc6676e4e544621c30862966e37dddb68e92efbe5d6b"
             )
         );
+    }
+
+    #[test]
+    fn consecutive_signatures_use_only_the_supplied_session() {
+        let client = Client::new();
+        for (key, token) in [
+            ("FIRST", Some("session-one")),
+            ("SECOND", Some("session-two")),
+            ("STATIC", None),
+        ] {
+            let mut request = client
+                .post(
+                    "https://bedrock-runtime.us-east-1.amazonaws.com/model/example/converse-stream",
+                )
+                .body("{}")
+                .build()
+                .expect("build fixture");
+            let credentials = Credentials::new(
+                key,
+                "fixture-secret",
+                token.map(str::to_owned),
+                None,
+                "fixture",
+            );
+            sign_request(
+                &mut request,
+                "bedrock",
+                "us-east-1",
+                credentials,
+                SystemTime::UNIX_EPOCH,
+            )
+            .expect("sign fixture");
+            let headers = request.headers();
+            let authorization = &headers[header::AUTHORIZATION];
+            assert!(authorization.is_sensitive());
+            let scope = format!("Credential={key}/19700101/us-east-1/bedrock/aws4_request");
+            let signed = authorization.to_str().expect("ASCII authorization");
+            assert!(signed.contains(&scope));
+            assert_eq!(signed.contains("x-amz-security-token"), token.is_some());
+            let mut values = headers.get_all("x-amz-security-token").iter();
+            if let Some(expected) = token {
+                let value = values.next().expect("session header");
+                assert!(value.is_sensitive());
+                assert!(value == expected);
+            }
+            assert!(values.next().is_none());
+        }
     }
 
     #[tokio::test]
