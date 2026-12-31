@@ -13,6 +13,7 @@ mod network;
 mod notebook;
 mod provider;
 mod safety;
+mod tool_recovery;
 use provider::FixtureProvider as MockProvider;
 use talos_runtime::{
     AgentTool, ApprovalChoice, ApprovalHandler, LanguageModel, PermissionDecision, PermissionRule,
@@ -469,6 +470,7 @@ async fn run() -> Result<()> {
     verify_ephemeral_default_refusal().await?;
     verify_browser_is_opt_in().await?;
     run_minimal_runtime().await?;
+    tool_recovery::verify().await?;
     network::verify().await?;
     run_durable_session().await?;
     #[cfg(feature = "local-storage")]

@@ -10,13 +10,15 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use talos_core::message::ToolCall;
+use crate::repetition::Key as Operation;
+use talos_core::message::{MessageToolResult, ToolCall};
 use talos_plugin::TurnId;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum State {
     Started,
     Completed,
+    Unconfirmed,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -25,10 +27,9 @@ struct Key {
     call_id: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
 struct Record {
-    name: String,
-    input: String,
+    operation: Operation,
+    protected: bool,
     state: State,
 }
 
@@ -61,8 +62,8 @@ impl ReservationError {
 }
 
 impl Record {
-    fn replay_error(&self, name: &str, input: &str) -> ReservationError {
-        if self.name == name && self.input == input {
+    fn replay_error(&self, operation: &Operation) -> ReservationError {
+        if &self.operation == operation {
             ReservationError::AlreadyReserved
         } else {
             ReservationError::IdentityConflict
@@ -82,7 +83,7 @@ impl ExecutionLedger {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .get(&key)
-            .map(|record| record.replay_error(&call.name, &call.input.to_string()))
+            .map(|record| record.replay_error(&Operation::new(call, None)))
     }
 
     pub(crate) fn reserve(&self, turn: TurnId, call: &ToolCall) -> Result<(), ReservationError> {
@@ -90,23 +91,99 @@ impl ExecutionLedger {
             turn,
             call_id: call.id.clone(),
         };
-        let record = Record {
-            name: call.name.clone(),
-            input: call.input.to_string(),
-            state: State::Started,
-        };
+        let operation = Operation::new(call, None);
+        self.reserve_operation(key, operation)
+    }
+
+    pub(crate) fn reserve_original(
+        &self,
+        turn: TurnId,
+        call: &ToolCall,
+        operation: Operation,
+    ) -> Result<(), ReservationError> {
+        self.reserve_operation(
+            Key {
+                turn,
+                call_id: call.id.clone(),
+            },
+            operation,
+        )
+    }
+
+    fn reserve_operation(&self, key: Key, operation: Operation) -> Result<(), ReservationError> {
         let mut records = self
             .records
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         if let Some(previous) = records.get(&key) {
-            return Err(previous.replay_error(&record.name, &record.input));
+            return Err(previous.replay_error(&operation));
         }
-        records.insert(key, record);
+        use crate::tool_recovery::{Stage, stage};
+        let stage = stage();
+        if stage != Stage::Ordinary
+            && records.iter().any(|(prior, record)| {
+                prior.turn == key.turn
+                    && (stage == Stage::Bound || record.protected)
+                    && record.operation == operation
+            })
+        {
+            return Err(ReservationError::AlreadyReserved);
+        }
+        records.insert(
+            key,
+            Record {
+                operation,
+                protected: false,
+                state: State::Started,
+            },
+        );
         Ok(())
     }
 
-    pub(crate) fn complete(&self, turn: TurnId, call: &ToolCall) {
+    /// Compare with actual admitted operations (including hook edits), never
+    /// with a public placeholder. After correction protect just that prefix.
+    pub(crate) fn overlaps(
+        &self,
+        turn: TurnId,
+        id: &str,
+        operation: Option<&Operation>,
+        prefix_only: bool,
+    ) -> bool {
+        self.records
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .iter()
+            .any(|(key, record)| {
+                key.turn == turn
+                    && (!prefix_only || record.protected)
+                    && (key.call_id == id || Some(&record.operation) == operation)
+            })
+    }
+
+    pub(crate) fn protect_prefix(&self, turn: TurnId) {
+        for (key, record) in self
+            .records
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .iter_mut()
+        {
+            if key.turn == turn {
+                record.protected = true;
+            }
+        }
+    }
+
+    /// A failed result after admission is not proof that an effect did not
+    /// occur. Consult this only for automatic argument correction.
+    pub(crate) fn unconfirmed(&self, turn: TurnId) -> bool {
+        self.records
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .iter()
+            .any(|(key, record)| key.turn == turn && record.state != State::Completed)
+    }
+
+    pub(crate) fn complete(&self, turn: TurnId, call: &ToolCall, confirmed: bool) {
         let key = Key {
             turn,
             call_id: call.id.clone(),
@@ -116,11 +193,35 @@ impl ExecutionLedger {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         if let Some(record) = records.get_mut(&key) {
-            record.state = State::Completed;
+            record.state = if confirmed {
+                State::Completed
+            } else {
+                State::Unconfirmed
+            };
         }
     }
 
-    #[cfg(test)]
+    /// A result hook can reject a receipt after the tool returned. Keep
+    /// the actual disposition without revealing either version of the output.
+    /// A pre-admission refusal must never manufacture a successful result.
+    pub(crate) fn withheld_receipt(
+        &self,
+        turn: TurnId,
+        call: &ToolCall,
+    ) -> Option<MessageToolResult> {
+        let confirmed = self.state(turn, call)? == State::Completed;
+        Some(MessageToolResult {
+            tool_use_id: call.id.clone(),
+            is_error: !confirmed,
+            content: if confirmed {
+                "Tool reported success. Output withheld. Do not repeat this operation."
+            } else {
+                "Tool outcome unknown. Output withheld. Verify before continuing."
+            }
+            .into(),
+        })
+    }
+
     fn state(&self, turn: TurnId, call: &ToolCall) -> Option<State> {
         let key = Key {
             turn,
@@ -145,6 +246,29 @@ mod tests {
             name: "write_file".into(),
             input,
         }
+    }
+
+    #[tokio::test]
+    async fn bound_reservation_rechecks_the_actual_operation() {
+        use crate::tool_recovery::{STAGE, Stage};
+        let ledger = ExecutionLedger::default();
+        let turn = TurnId::new();
+        let once = call("first", json!({"path":"a"}));
+        let replay = call("second", once.input.clone());
+        ledger.reserve(turn, &once).expect("admitted");
+        ledger.complete(turn, &once, true);
+        STAGE
+            .scope(std::cell::Cell::new(Stage::Bound), async {
+                assert_eq!(
+                    ledger.reserve(turn, &replay),
+                    Err(ReservationError::AlreadyReserved)
+                );
+                assert!(ledger.withheld_receipt(turn, &replay).is_none());
+                assert!(ledger.reserve(TurnId::new(), &replay).is_ok());
+            })
+            .await;
+        // The ordinary repetition policy is unchanged outside correction.
+        ledger.reserve(turn, &replay).expect("ordinary new id");
     }
 
     #[test]
@@ -173,7 +297,7 @@ mod tests {
         ledger
             .reserve(turn, &tool)
             .expect("first call reservation succeeds");
-        ledger.complete(turn, &tool);
+        ledger.complete(turn, &tool, true);
         assert_eq!(ledger.state(turn, &tool), Some(State::Completed));
         assert_eq!(
             ledger.reserve(turn, &tool),

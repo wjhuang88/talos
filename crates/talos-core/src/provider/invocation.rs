@@ -8,6 +8,16 @@ use tokio::sync::mpsc;
 pub enum ProviderInvocationEvent {
     /// Session-private signed message; never forward to observers or serialize it.
     TransientReplay(std::sync::Arc<super::TransientReplay>),
+    /// A fully received native tool call rejected before dispatch. The
+    /// routing fields are private and must never be used as feedback text.
+    InvalidToolArguments {
+        /// Provider identity for collision checks only.
+        id: String,
+        /// Candidate tool name to check against the dispatched inventory.
+        name: String,
+        /// Safe evidence about the failed argument parse.
+        diagnostic: crate::message::ToolCallDiagnostic,
+    },
     /// Existing event without original browser argument evidence.
     Legacy(AgentEvent),
     /// Computer invocation validated directly against the original provider argument bytes.
@@ -36,6 +46,9 @@ impl std::fmt::Debug for ProviderInvocationEvent {
         match self {
             Self::TransientReplay(_) => {
                 f.write_str("ProviderInvocationEvent::TransientReplay { .. }")
+            }
+            Self::InvalidToolArguments { .. } => {
+                f.write_str("ProviderInvocationEvent::InvalidToolArguments { .. }")
             }
             Self::Legacy(_) => f.write_str("ProviderInvocationEvent::Legacy { .. }"),
             Self::ComputerToolCall { .. } => {

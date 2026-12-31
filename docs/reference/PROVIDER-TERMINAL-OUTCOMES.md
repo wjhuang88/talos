@@ -8,7 +8,7 @@ successful response from prose shape or from the transport simply closing.
 | Outcome | TUI | `--print` | Exit behavior |
 |---|---|---|---|
 | Explicit normal completion | Response completes quietly | Response completes quietly | Success |
-| Output token limit (`MaxTokens`) | Partial response remains visible with a truncation notice | Partial stdout remains visible and stderr reports that the response was truncated | Success, but explicitly truncated |
+| Output token limit (`MaxTokens`) without pending Chat Completions tools | Partial response remains visible with a truncation notice | Partial stdout remains visible and stderr reports that the response was truncated | Success, but explicitly truncated |
 | Known filtered/refused/paused/deprecated reason | Explicit bounded policy result | Partial stdout may remain visible; stderr names the known policy outcome | Failure unless the known reason is normal (`stop_sequence`) |
 | Truly unknown finish/stop reason | Bounded provider failure | Partial stdout may remain visible; stderr names the bounded unsupported reason | Failure |
 | Stream closes without terminal frame | Bounded provider/stream failure | Partial stdout may remain visible; stderr explains the missing explicit terminal signal | Failure |
@@ -37,6 +37,22 @@ identify a gateway error without exposing the frame, IDs, names or arguments.
 These failures stop the current response without dispatching its pending calls or replaying
 the turn. Check the completed tool results before retrying a request that may have written data.
 
+### Streamed tool arguments
+
+A successful [native correction](PROVIDER-PROTOCOLS.md#chat-completions-tool-calls) can
+finish the current turn. Talos never guesses the missing JSON. For an unsuccessful turn,
+check the [SDK diagnostic](RUNTIME-SDK-CONTRACT.md#streamed-tool-diagnostics) before retrying.
+
+| Evidence | Operator action |
+|---|---|
+| `invalid_json` on a complete stream | Check the parser category and position. A parser EOF alone cannot explain why the arguments ended there. |
+| `length` with pending calls | Check the output limit. Even a valid-looking prefix remains undispatched and the CLI returns failure. |
+| `missing_terminal` | Check that the gateway sends an explicit end frame. |
+| `transport` | Check the connection and stream timeouts. A broken read cannot establish that the model generated bad JSON. |
+| `unknown` | Inspect the bounded terminal reason. Do not assume a provider cause. |
+| `verify_outcome` | Check the target for an earlier effect before continuing. A tool that returned an error after admission may already have acted. |
+| `exhausted` or `rejected_correction` | Review the completed results and supply a narrower request for outstanding work. |
+
 ## Diagnostic evidence
 
 Interactive sessions retain one bounded terminal diagnostic per provider-response boundary. The
@@ -55,6 +71,7 @@ No paid provider credentials are needed:
 cargo build --locked -p talos-cli
 RUST_LOG=error scripts/verify_i168_provider_terminal.sh target/debug/talos
 cargo test --locked -p talos-provider --test openai_chat_tool_calls
+python3 -B scripts/verify_i448_tool_recovery.py target/debug/talos
 ```
 
 The Chat Completions tests replay local HTTP streams and verify that two approved mock tools

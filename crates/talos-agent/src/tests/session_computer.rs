@@ -302,7 +302,14 @@ impl LanguageModel for DeniedModel {
             assert!(!format!("{messages:?}").contains("PrivateName"));
         }
         let (tx, rx) = mpsc::channel(4);
-        if (round == 0 && self.mixed) || (round == 1 && self.retry == "alternate") {
+        if self.retry.starts_with("malformed-") {
+            let name = self.retry.strip_prefix("malformed-").expect("test mode");
+            tx.try_send(super::invalid_stream_call(name))
+                .expect("rejection");
+        }
+        if (round == 0 && self.mixed && self.retry != "malformed-alternate")
+            || (round == 1 && self.retry == "alternate")
+        {
             tx.try_send(ProviderInvocationEvent::Legacy(AgentEvent::ToolCall {
                 call: ToolCall {
                     id: format!("other-{round}"),
@@ -314,7 +321,7 @@ impl LanguageModel for DeniedModel {
             }))
             .expect("other");
         }
-        if round == 0 || self.retry == "computer" {
+        if (round == 0 && self.retry != "malformed-computer") || self.retry == "computer" {
             tx.try_send(ProviderInvocationEvent::ComputerToolCall {
                 id: format!("desktop-{round}"),
                 name: "computer".into(),
@@ -328,6 +335,30 @@ impl LanguageModel for DeniedModel {
         }))
         .expect("end");
         Ok(ProviderInvocationStream::original(rx))
+    }
+}
+
+#[tokio::test]
+async fn tool_recovery_cannot_reduce_a_mixed_computer_batch_to_a_single_call() {
+    for retry in ["malformed-computer", "malformed-alternate"] {
+        let tool = Arc::new(TaskTool::default());
+        let mut registry = ToolRegistry::new();
+        registry.register(tool.clone());
+        registry.register(Arc::new(Alternate(tool.clone())));
+        let model = Arc::new(DeniedModel {
+            round: 0.into(),
+            mixed: true,
+            retry,
+        });
+        let agent = Agent::new(model.clone(), registry);
+        let result = agent.run("Inspect Editor".into()).await;
+        assert!(
+            matches!(result, Err(AgentError::UnexpectedEvent(_))),
+            "{result:?}"
+        );
+        assert_eq!(model.round.load(Ordering::SeqCst), 1);
+        assert_eq!(tool.proposals.load(Ordering::SeqCst), 0);
+        assert_eq!(tool.alternate.load(Ordering::SeqCst), 0);
     }
 }
 

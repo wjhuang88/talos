@@ -923,7 +923,9 @@ pub use talos_core::background_job::{
 };
 pub use talos_core::message::{
     AgentEvent, AssistantReasoning, ContentDigest, ContentPart, Message, MessageToolResult,
-    ReasoningBlock, StopReason, SystemCacheMarker, SystemCacheType, ToolCall, Usage,
+    ReasoningBlock, StopReason, SystemCacheMarker, SystemCacheType, ToolCall, ToolCallDiagnostic,
+    ToolDispatchState, ToolJsonCategory, ToolJsonError, ToolRecoveryAction, ToolStreamFailure,
+    ToolStreamFinish, Usage,
 };
 pub use talos_core::model::ImageInputCapability;
 pub use talos_core::provider::{
