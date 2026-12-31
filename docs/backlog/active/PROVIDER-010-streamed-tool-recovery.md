@@ -1,0 +1,79 @@
+# PROVIDER-010 Recover malformed streamed tool arguments
+
+Status: In Progress
+
+Source: [GitHub Issue #1641](https://github.com/wjhuang88/talos/issues/1641)
+
+Type: Product and API Story
+
+Parent Epic: None
+
+## Collaboration Claim
+
+| Field | Value |
+|---|---|
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
+| Work Slice | PROVIDER-010 / I448, bounded correction of undispatched native Chat Completions calls and safe SDK evidence |
+| Claimed At | 2026-12-31 |
+| Source Issue | #1641 |
+| Governance Claim PR | #1644 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Sole maintainer requested unattended completion. Require independent review, CI and separate delegated decision for #1644. |
+| Implementation PR | Not started |
+| Last Updated | 2026-12-31 |
+| Handoff / Release Condition | Verify the offline SDK, CLI, history, permission and failure cases on main before closure. |
+
+## User and scope
+
+A Windows host lost a long turn after earlier tools had returned
+receipts. The parser reported invalid JSON. The original stream is
+unavailable, so its cause remains unknown. Let a host finish a turn
+when the model can correct an undispatched call safely.
+
+Use the existing Chat Completions index and identity checks. Classify
+each assembled call before execution. Separate provider evidence in
+talos-provider and talos-core from correction policy in talos-agent.
+Expose safe events through the runtime SDK. Keep the normal validation,
+permission, cancellation and durable session paths. Changes to public
+types require compatibility review and a documented migration for
+any break. No JSON guessing, replay of a turn, fabricated tool results,
+new credentials, other protocols or changes to global retry policy.
+
+## Acceptance
+
+- Given a successful side effect and then invalid JSON with a tool
+  finish, when the model corrects just the failed call in the same
+  turn, the first effect occurs once, the invalid call never runs and
+  the corrected call undergoes normal validation and approval.
+- Given interleaved calls and split UTF-8, when one argument fails,
+  preserve valid pairs and earlier receipts across reopen. Reject
+  ambiguous identities and replay attempts. Stop for verification if
+  delivery is uncertain. Cancel promptly and bound repeated failures
+  with an actionable structured outcome.
+- Given malformed JSON, explicit length, missing terminal frame,
+  transport failure or insufficient evidence, when the host observes
+  the stream, distinguish those observations without inferring cause.
+  Include available finish reason, index, byte and fragment counts,
+  parse category and position, dispatch and correction count. Keep
+  raw arguments, bodies and credentials out of feedback, diagnostics
+  and logs. Test with sensitive sentinels.
+
+## Required reads
+
+Read [PROVIDER-009](PROVIDER-009-openai-sse-tool-call-identity.md),
+[ADR-021](../../decisions/021-tool-call-protocol-architecture.md),
+[ADR-039](../../decisions/039-runtime-event-semantic-single-flow.md),
+[ADR-062](../../decisions/062-typed-provider-retry-progress.md),
+[ADR-130](../../decisions/130-tool-failure-feedback.md) and
+[ADR-135](../../decisions/135-consecutive-tool-calls.md).
+Check [the parser](../../../crates/talos-provider/src/openai_sse.rs)
+and [public stream fixture](../../../crates/talos-provider/tests/openai_chat_tool_calls.rs).
+Update [protocols](../../reference/PROVIDER-PROTOCOLS.md),
+[terminal outcomes](../../reference/PROVIDER-TERMINAL-OUTCOMES.md)
+and [SDK guidance](../../reference/RUNTIME-SDK-CONTRACT.md).
+
+Use [I448](../../iterations/I448-streamed-tool-recovery.md) for the
+offline validation matrix and execution evidence. Keep unmet criteria
+here and in #1641. Update derived views only after the owners.
