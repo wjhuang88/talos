@@ -53,6 +53,7 @@ use talos_skill::{Skill, SkillIndex};
 use thiserror::Error;
 use tokio::sync::mpsc;
 
+pub mod automation;
 #[cfg(feature = "bundle-discovery")]
 pub mod bundle_discovery;
 pub mod evaluation_artifacts;

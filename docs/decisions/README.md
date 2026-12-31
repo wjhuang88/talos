@@ -32,6 +32,7 @@ silently rewrite the reason or boundary that governed an earlier implementation.
 
 | ADR | State | Current Boundary / Gate |
 |---|---|---|
+| [178 Standalone automation traces](178-automation-traces.md) | Proposed | [I449](../iterations/I449-automation-traces.md) records host-reported outcomes and authorized evidence before cleanup. |
 | [177 Streamed tool correction](177-streamed-tool-recovery.md) | Accepted on merge of #1646 | [I448](../iterations/I448-streamed-tool-recovery.md) limits correction to undispatched native calls. |
 | [176 Semantic actions on Linux and macOS](176-unix-computer-actions.md) | Accepted on merge of #1630 | [I445](../iterations/I445-unix-computer-actions.md) restricts explicit action setup to seven operations on these platforms. |
 | [175 Retain unfinished command output](175-command-output-retention.md) | Accepted on merge of #1618 | [I444](../iterations/I444-command-output-retention.md) protects issued cursors and shares authorized paging with SDK wrappers. |
