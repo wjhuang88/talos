@@ -1,6 +1,6 @@
 # ADR-177 Correction of undispatched Chat Completions calls
 
-Status: Proposed for [I448](../iterations/I448-streamed-tool-recovery.md) / [#1641](https://github.com/wjhuang88/talos/issues/1641)
+Status: Accepted on merge of #1646 for [I448](../iterations/I448-streamed-tool-recovery.md) / [#1641](https://github.com/wjhuang88/talos/issues/1641)
 
 ## Decision
 

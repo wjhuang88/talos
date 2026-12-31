@@ -1,6 +1,6 @@
 # PROVIDER-010 Recover malformed streamed tool arguments
 
-Status: Review / Claimed
+Status: Complete / Closed
 
 Source: [GitHub Issue #1641](https://github.com/wjhuang88/talos/issues/1641)
 
@@ -12,7 +12,7 @@ Parent Epic: None
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PROVIDER-010 / I448, bounded correction of undispatched native Chat Completions calls and safe SDK evidence |
@@ -20,8 +20,8 @@ Parent Epic: None
 | Source Issue | #1641 |
 | Governance Claim PR | #1644 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Sole maintainer requested unattended completion. Require independent review, CI and separate delegated decision for #1644. |
-| Implementation PR | Not started |
+| Authorization Evidence | Sole maintainer delegated unattended delivery. [Independent technical, API and security reviews](https://github.com/wjhuang88/talos/pull/1646#issuecomment-8248048468), [CI](https://github.com/wjhuang88/talos/actions/runs/52926398966) and [separate merge decision](https://github.com/wjhuang88/talos/pull/1646#issuecomment-8250075602) for #1646. |
+| Implementation PR | #1646 |
 | Last Updated | 2026-12-31 |
 | Handoff / Release Condition | Verify the offline SDK, CLI, history, permission and failure cases on main before closure. |
 
@@ -92,3 +92,16 @@ The [second review](../../iterations/I448-streamed-tool-recovery.md#second-indep
 led to `f850eb022fe38f9da7157590b96938a0602a6682`. It preserves the
 per-batch image limit and rejected outcome evidence and rechecks
 the operation actually entering the permission pipeline.
+
+## Verified merge
+
+Completion Commit: 58d7e2a92a00d80c89a0b8bf60e5567c7eb92391
+
+[PR #1646](https://github.com/wjhuang88/talos/pull/1646) delivered the corrected native path, the SDK
+event and the offline CLI and Rust fixtures. See the [verified
+results](../../iterations/I448-streamed-tool-recovery.md#verified-merge)
+and [ADR-177](../../decisions/177-streamed-tool-recovery.md).
+The recovery budget is one model request for at most 16 calls in the
+affected batch. A missing outcome still requires operator verification.
+The Windows incident lacked its original stream. Its cause remains
+unknown. No outstanding acceptance item in #1641.

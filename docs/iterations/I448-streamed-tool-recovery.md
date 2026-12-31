@@ -1,6 +1,6 @@
 # I448 Recover an undispatched streamed tool call
 
-> Document status: Review
+> Document status: Complete
 > Published plan date: 2026-12-31
 > Baseline: c01b1603e4a6b1481374a7e271572d5e358aee3c
 > Planned objective: Preserve earlier results when a model emits malformed tool arguments.
@@ -10,7 +10,7 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | PROVIDER-010 / I448, bounded correction of undispatched native Chat Completions calls and safe SDK evidence |
@@ -18,8 +18,8 @@
 | Source Issue | #1641 |
 | Governance Claim PR | #1644 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Sole maintainer requested unattended completion. Require independent review, CI and separate delegated decision for #1644. |
-| Implementation PR | Not started |
+| Authorization Evidence | Sole maintainer delegated unattended delivery. [Independent technical, API and security reviews](https://github.com/wjhuang88/talos/pull/1646#issuecomment-8248048468), [CI](https://github.com/wjhuang88/talos/actions/runs/52926398966) and [separate merge decision](https://github.com/wjhuang88/talos/pull/1646#issuecomment-8250075602) for #1646. |
+| Implementation PR | #1646 |
 | Last Updated | 2026-12-31 |
 | Handoff / Release Condition | Verify the offline SDK, CLI, history, permission and failure cases on main before closure. |
 
@@ -167,3 +167,46 @@ one pair, with a verification diagnostic only for an uncertain effect.
 The original image quota test and a direct reservation test passed.
 The agent filters above now cover 7 recovery, 5 ledger and 7 Computer
 tests, with one shared test. Repeat the integration gate on this head.
+
+## Verified merge
+
+Completion Commit: 58d7e2a92a00d80c89a0b8bf60e5567c7eb92391
+
+[PR #1646](https://github.com/wjhuang88/talos/pull/1646) merged head `5cb05ea2f8857c7ddbfe55bb4cfe08b8f6255b96` as the second parent.
+The two parents and tree `1aaaec281ac14cc40403fd309e0ece45f5ed8366` matched the reviewed candidate.
+[PR CI](https://github.com/wjhuang88/talos/actions/runs/52926398966) and
+[mainline CI](https://github.com/wjhuang88/talos/actions/runs/52939575343) were checked separately. All 6 selected mainline jobs passed.
+All 22 selected PR checks passed. Native [Windows tests](https://github.com/wjhuang88/talos/actions/runs/52926398966/job/163859537231)
+exercised the counted correction, protected operation comparisons,
+receipt rejection, image limit, uncertainty and cancellation. The
+[first macOS run](https://github.com/wjhuang88/talos/actions/runs/52926398966/job/163859537182)
+failed the unchanged TUI language revocation test with an unavailable
+language. Five local isolated runs and all 23 transport tests passed.
+[Attempt two](https://github.com/wjhuang88/talos/actions/runs/52926398966/job/163883021702)
+passed without a change. The first failure remains unexplained.
+
+The first full Linux candidate run stopped in
+`durable_discovery_searches_beyond_compaction_source_limit` preparing
+a host context. Cause unknown. Three isolated reruns and the unchanged
+`RUST_TEST_THREADS=1 ./scripts/release_preflight.sh` passed. This included
+862 Agent tests, locked workspace checks and tests, both governance
+validators with two existing Search warnings, all six SDK configurations
+and the SQLite consumer. One existing Git child fixture runs only through
+its isolated parent. No change to budgets, flags or assertions in CI.
+
+From clean checkouts of the GitHub merge candidate and the resulting
+main commit on Linux x86_64, ran
+`cargo install --offline --debug --locked --target-dir "$CARGO_TARGET_DIR" --path crates/talos-cli --root "$root" --bin talos`.
+Used an isolated target for these two identical trees and a fresh
+installation root each time. The installed binaries matched byte for
+byte with SHA-256
+`5312fe72823b9822c122c9f955adc0727379d7d2bb9721ab2a5f66f26a763309`.
+Both passed the eight I448 CLI cases and the I168 terminal suite.
+On both checkouts the independent SDK, 19 native integration tests,
+7 recovery tests and 5 ledger tests also passed.
+
+The offline fixtures demonstrate the supported cases. No paid request,
+release or reconstruction of the original Windows incident. Do not
+treat differing arguments as proof of distinct external effects.
+The implementation is complete. Synchronize #1641 after this owner
+update reaches main. Keep the separate OBS-003 scope under #1632.
