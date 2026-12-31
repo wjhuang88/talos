@@ -1,5 +1,5 @@
 use std::collections::{HashMap, VecDeque};
-use std::io::{self, Write};
+use std::io::{self, IsTerminal, Write};
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
@@ -22,12 +22,26 @@ use crate::mode_runtime::request_preview_payload;
 
 const DOUBLE_CTRL_C_WINDOW: Duration = Duration::from_secs(2);
 
+// Constructed at the sole stdin reader. This records terminal provenance for
+// ordinary observations only. It cannot authenticate a HumanOnce decision.
+pub(crate) struct TerminalLine(String);
+
+fn stdin_event(line: &str, interactive_input: bool, interactive_prompt: bool) -> AppEvent {
+    let input = line.trim().to_string();
+    if interactive_input && interactive_prompt && line.ends_with('\n') {
+        AppEvent::TerminalLine(TerminalLine(input))
+    } else {
+        UserInput(input)
+    }
+}
+
 pub(crate) enum AppEvent {
     RuntimeEvent {
         generation: u64,
         event: Box<AppEvent>,
     },
     UserInput(String),
+    TerminalLine(TerminalLine),
     UserInterrupt,
     ApprovalRequested(Box<TerminalApprovalRequest>),
     TurnStarted(String),
@@ -332,8 +346,9 @@ impl EventLoop {
                 match stdin.read_line(&mut line) {
                     Ok(0) => break,
                     Ok(_) => {
-                        let input = line.trim().to_string();
-                        if tx.send(UserInput(input)).is_err() {
+                        let event =
+                            stdin_event(&line, stdin.is_terminal(), io::stderr().is_terminal());
+                        if tx.send(event).is_err() {
                             break;
                         }
                     }
@@ -365,6 +380,10 @@ impl EventLoop {
             AppEvent::RuntimeEvent { .. } => return,
             event => event,
         };
+        let (event, terminal_input) = match event {
+            AppEvent::TerminalLine(TerminalLine(line)) => (UserInput(line), true),
+            event => (event, false),
+        };
         let event = match event {
             AppEvent::TurnFinished(id, status) => {
                 if !matches!(&self.state, AppState::AgentRunning { turn_id: Some(active), .. } if active == &id)
@@ -394,10 +413,11 @@ impl EventLoop {
                     &mut self.displayed_approval,
                     &mut self.approval_rollover_barrier,
                     &input,
+                    terminal_input,
                 ) {
                     ApprovalInputOutcome::Resolved => {}
                     ApprovalInputOutcome::Invalid => {
-                        eprintln!("Invalid input. Please enter y, a, or n.");
+                        eprintln!("Invalid input. Please enter 1, 2, or 3.");
                         self.displayed_approval = None;
                     }
                     ApprovalInputOutcome::Stale => {
@@ -1073,6 +1093,7 @@ fn resolve_displayed_approval(
     displayed: &mut Option<uuid::Uuid>,
     rollover_barrier: &mut bool,
     input: &str,
+    terminal_input: bool,
 ) -> ApprovalInputOutcome {
     if *rollover_barrier {
         *rollover_barrier = false;
@@ -1096,9 +1117,12 @@ fn resolve_displayed_approval(
     };
     let request = queue.pop_front().expect("displayed request is present");
     *displayed = None;
-    let _ = request
-        .response
-        .send(ApprovalObservation::observed_human(choice));
+    let observation = if terminal_input {
+        ApprovalObservation::observed_human(choice)
+    } else {
+        ApprovalObservation::legacy(choice)
+    };
+    let _ = request.response.send(observation);
     ApprovalInputOutcome::Resolved
 }
 
@@ -1191,6 +1215,40 @@ mod approval_queue_tests {
         )
     }
 
+    fn approval_driver(
+        root: &std::path::Path,
+        request: TerminalApprovalRequest,
+        cancel: CancellationToken,
+        sq_tx: mpsc::Sender<SessionOp>,
+    ) -> EventLoop {
+        let manager = SessionManager::with_dir(root.join("sessions"));
+        let session = manager
+            .create_session("fixture", &root.to_string_lossy())
+            .expect("fixture session");
+        let (event_tx, event_rx) = mpsc::unbounded_channel();
+        let displayed = request.id;
+        EventLoop {
+            event_tx,
+            event_rx,
+            state: AppState::AgentRunning {
+                cancel_token: cancel,
+                turn_id: Some("fixture".into()),
+            },
+            first_ctrl_c_time: None,
+            session,
+            branch_id: None,
+            notebook_workspace: root.to_owned(),
+            session_manager: manager,
+            sq_tx,
+            approval_queue: VecDeque::from([request]),
+            displayed_approval: Some(displayed),
+            approval_rollover_barrier: false,
+            background_tools: HashMap::new(),
+            runtime_generation: 1,
+            input_started: false,
+        }
+    }
+
     #[tokio::test]
     async fn actual_terminal_teardown_distinguishes_interrupt_from_completion_and_error() {
         for (event, expected) in [
@@ -1202,35 +1260,11 @@ mod approval_queue_tests {
             ),
         ] {
             let root = tempfile::tempdir().expect("isolated storage");
-            let manager = SessionManager::with_dir(root.path().join("sessions"));
-            let session = manager
-                .create_session("fixture", &root.path().to_string_lossy())
-                .expect("fixture session");
-            let (event_tx, event_rx) = mpsc::unbounded_channel();
             let (sq_tx, mut sq_rx) = mpsc::channel(8);
             let (request, mut response) = queued_request();
-            let displayed = request.id;
             let cancel = CancellationToken::new();
-            let mut driver = EventLoop {
-                event_tx,
-                event_rx,
-                state: AppState::AgentRunning {
-                    cancel_token: cancel.clone(),
-                    turn_id: Some("fixture".into()),
-                },
-                first_ctrl_c_time: None,
-                session,
-                branch_id: None,
-                notebook_workspace: root.path().to_owned(),
-                session_manager: manager,
-                sq_tx,
-                approval_queue: VecDeque::from([request]),
-                displayed_approval: Some(displayed),
-                approval_rollover_barrier: true,
-                background_tools: HashMap::new(),
-                runtime_generation: 1,
-                input_started: false,
-            };
+            let mut driver = approval_driver(root.path(), request, cancel.clone(), sq_tx);
+            driver.approval_rollover_barrier = true;
             driver.handle_event(event);
             assert_eq!(
                 response.try_recv().expect("actual teardown response"),
@@ -1250,6 +1284,34 @@ mod approval_queue_tests {
         }
     }
 
+    #[tokio::test]
+    async fn i363_only_complete_interactive_lines_get_terminal_attribution() {
+        use talos_agent::permission_pipeline::ApprovalAttribution::{
+            LegacyHostUnknown, ObservedHuman,
+        };
+        for (event, expected) in [
+            (stdin_event("1\r\n", true, true), ObservedHuman),
+            (stdin_event("1\n", false, true), LegacyHostUnknown),
+            (stdin_event("1\n", true, false), LegacyHostUnknown),
+            (stdin_event("1\n", false, false), LegacyHostUnknown),
+            (stdin_event("1", true, true), LegacyHostUnknown),
+            (UserInput("1".into()), LegacyHostUnknown),
+        ] {
+            let root = tempfile::tempdir().expect("isolated storage");
+            let (sq_tx, _rx) = mpsc::channel(8);
+            let (request, mut response) = queued_request();
+            let mut driver = approval_driver(root.path(), request, CancellationToken::new(), sq_tx);
+            driver.handle_event(event);
+            let observed = response.try_recv().expect("ordinary response");
+            assert_eq!(observed.attribution(), expected);
+            assert_eq!(
+                observed.into_choice(),
+                talos_core::ApprovalChoice::ApproveOnce
+            );
+            assert!(driver.approval_queue.is_empty());
+        }
+    }
+
     #[test]
     fn actual_terminal_choice_is_attributed_to_the_displayed_request() {
         use talos_agent::permission_pipeline::ApprovalAttribution;
@@ -1263,7 +1325,7 @@ mod approval_queue_tests {
             let mut queue = VecDeque::from([request]);
             let mut barrier = false;
             assert!(matches!(
-                resolve_displayed_approval(&mut queue, &mut displayed, &mut barrier, input),
+                resolve_displayed_approval(&mut queue, &mut displayed, &mut barrier, input, true),
                 ApprovalInputOutcome::Resolved
             ));
             let observed = response.try_recv().expect("real input response");
@@ -1292,7 +1354,13 @@ mod approval_queue_tests {
         assert_eq!(displayed, Some(current_id));
 
         assert!(matches!(
-            resolve_displayed_approval(&mut queue, &mut displayed, &mut rollover_barrier, "1"),
+            resolve_displayed_approval(
+                &mut queue,
+                &mut displayed,
+                &mut rollover_barrier,
+                "1",
+                true
+            ),
             ApprovalInputOutcome::Stale
         ));
         assert!(matches!(
@@ -1301,7 +1369,13 @@ mod approval_queue_tests {
         ));
 
         assert!(matches!(
-            resolve_displayed_approval(&mut queue, &mut displayed, &mut rollover_barrier, "1"),
+            resolve_displayed_approval(
+                &mut queue,
+                &mut displayed,
+                &mut rollover_barrier,
+                "1",
+                true
+            ),
             ApprovalInputOutcome::Resolved
         ));
         assert_eq!(
@@ -1339,7 +1413,13 @@ mod approval_queue_tests {
             &mut rollover_barrier,
         ));
         assert!(matches!(
-            resolve_displayed_approval(&mut queue, &mut displayed, &mut rollover_barrier, "1"),
+            resolve_displayed_approval(
+                &mut queue,
+                &mut displayed,
+                &mut rollover_barrier,
+                "1",
+                true
+            ),
             ApprovalInputOutcome::Stale
         ));
         assert!(matches!(
@@ -1347,7 +1427,13 @@ mod approval_queue_tests {
             Err(tokio::sync::oneshot::error::TryRecvError::Empty)
         ));
         assert!(matches!(
-            resolve_displayed_approval(&mut queue, &mut displayed, &mut rollover_barrier, "1"),
+            resolve_displayed_approval(
+                &mut queue,
+                &mut displayed,
+                &mut rollover_barrier,
+                "1",
+                true
+            ),
             ApprovalInputOutcome::Resolved
         ));
         assert_eq!(
