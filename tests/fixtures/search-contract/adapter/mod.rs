@@ -77,6 +77,19 @@ impl Gate {
         }
     }
 }
+/// A host stop wins over a concurrent guest failure without erasing its cause.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Failure<E> {
+    Host(Error, Option<E>),
+    Execution(E),
+}
+
+impl<E> From<Error> for Failure<E> {
+    fn from(error: Error) -> Self {
+        Self::Host(error, None)
+    }
+}
+
 pub struct Invocation {
     remaining: u8,
     used: [bool; 256],
@@ -105,14 +118,32 @@ impl Invocation {
         parser: impl FnOnce(&[u8]) -> Vec<u8>,
         after: impl FnOnce(&mut Gate),
     ) -> Result<RowsReply, Error> {
+        use std::convert::Infallible;
+        let run = |frame: &[u8]| Ok::<_, Infallible>(parser(frame));
+        match self.try_parse(offers, gate, id, body, run, after) {
+            Ok(rows) => Ok(rows),
+            Err(Failure::Host(error, _)) => Err(error),
+            Err(Failure::Execution(never)) => match never {},
+        }
+    }
+
+    pub fn try_parse<E>(
+        &mut self,
+        offers: &[Offer],
+        gate: &mut Gate,
+        id: u8,
+        body: &[u8],
+        parser: impl FnOnce(&[u8]) -> Result<Vec<u8>, E>,
+        after: impl FnOnce(&mut Gate),
+    ) -> Result<RowsReply, Failure<E>> {
         let minor = select(offers)?;
         gate.check()?;
         if body.len() > 32 || !body.starts_with(b"DDG") || !body[3..].iter().all(|&b| b == b' ') {
-            return Err(Input);
+            return Err(Input.into());
         }
         let used = &mut self.used[usize::from(id)];
         if *used {
-            return Err(Replay);
+            return Err(Replay.into());
         }
         self.remaining = self.remaining.checked_sub(1).ok_or(Budget)?;
         *used = true;
@@ -121,12 +152,15 @@ impl Invocation {
         frame.extend_from_slice(body);
         let reply = parser(&frame);
         after(gate);
-        gate.check()?;
+        if let Err(stop) = gate.check() {
+            return Err(Failure::Host(stop, reply.err()));
+        }
+        let reply = reply.map_err(Failure::Execution)?;
         let result = decode(&reply, minor, id);
         if matches!(result, Err(Operation)) {
             self.rejected_operations += 1
         }
-        result
+        result.map_err(Failure::from)
     }
 }
 fn byte(data: &mut &[u8]) -> Result<u8, Error> {
