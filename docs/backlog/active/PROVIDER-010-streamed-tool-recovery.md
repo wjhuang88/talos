@@ -87,3 +87,8 @@ The adapter classifies complete native calls by index. The agent
 requests only the failed set and rejects replays. The SDK exposes
 bounded progress evidence. Completion awaits reviewed integration,
 current main and the closure record. No paid provider or user data.
+
+The [second review](../../iterations/I448-streamed-tool-recovery.md#second-independent-review)
+led to `f850eb022fe38f9da7157590b96938a0602a6682`. It preserves the
+per-batch image limit and rejected outcome evidence and rechecks
+the operation actually entering the permission pipeline.

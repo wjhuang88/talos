@@ -147,3 +147,23 @@ retry rules or ordinary call count. Resume from the implementation
 head above. Check the candidate, both governance validators, full
 workspace preflight, independent reviews, CI and merged tree. Keep
 #1641 open through owner-first closeout. Handle #1632 separately.
+
+### Second independent review
+
+At `98be97ab2`, the existing full preflight passed. Both reviewers
+requested changes. Running only the three new regressions on that
+code failed all three. The ordered path read two images, repeated
+a write after path normalization and lost a dispatched receipt on
+reopen when a result hook inverted its status.
+
+`f850eb022fe38f9da7157590b96938a0602a6682` shares the image allowance,
+checks final inputs before approval and at reservation, and preserves
+a fixed record of the actual outcome without either rejected payload.
+The same three regressions passed. In mixed and corrected batches one
+read produced one image and a second refusal. Both write and edit
+started once across earlier and same-batch replays. At either result
+hook a rejected receipt stopped the next admission. Reopening showed
+one pair, with a verification diagnostic only for an uncertain effect.
+The original image quota test and a direct reservation test passed.
+The agent filters above now cover 7 recovery, 5 ledger and 7 Computer
+tests, with one shared test. Repeat the integration gate on this head.
