@@ -1,4 +1,4 @@
-//! Closed, versioned facts about host-controlled automation (ADR-178).
+//! Closed, versioned facts about host-controlled automation (ADR-179).
 //!
 //! No free-form inputs, exception messages, call IDs, credentials, bodies,
 //! paths or URLs belong in these records. Use opaque, non-secret identifiers.

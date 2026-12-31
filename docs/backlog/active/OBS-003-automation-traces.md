@@ -102,8 +102,8 @@ MCP-004, TOOL-036, OBS-002 and existing hook dispatch unchanged.
 | Source Issue | #1632 |
 | Governance Claim PR | #1647 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Sole maintainer delegated unattended completion. Require independent review, CI and a separate decision for #1647. |
-| Implementation PR | Not started |
+| Authorization Evidence | Sole maintainer delegated unattended delivery. [Claim #1647](https://github.com/wjhuang88/talos/pull/1647) is effective. Require independent reviews, CI and a separate decision for #1649. |
+| Implementation PR | #1649 |
 | Last Updated | 2026-12-31 |
 | Handoff / Release Condition | Verify all three external acceptance cases on main, review data boundaries and record the delivery SHA. |
 

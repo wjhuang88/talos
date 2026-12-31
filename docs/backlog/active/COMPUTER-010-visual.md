@@ -1,0 +1,47 @@
+# COMPUTER-010 Select a full window action package
+
+Status: In Progress
+
+Source: [#1650](https://github.com/wjhuang88/talos/issues/1650)
+
+Operators need to inspect one approved window and act on it in chat
+using the same contract across five package targets.
+
+## Collaboration Claim
+
+| Field | Value |
+|---|---|
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
+| Work Slice | I450 COMPUTER-010 A through C, explicit full visual tasks in SDK and TUI |
+| Claimed At | 2026-12-31 |
+| Source Issue | #1650 |
+| Governance Claim PR | #1651 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Maintainer authorized claim merge only after independent review, governance, exact-head CI and resolution of blockers. Implementation requires separate review and decision. |
+| Implementation PR | Not started |
+| Last Updated | 2026-12-31 |
+| Handoff / Release Condition | Verify both clients and record platform limits. Coordinate device acceptance with talos-plugins#210. No release. |
+
+## Acceptance
+
+- A. Explicitly select a trusted local visual package and digest in Rust
+  and TUI. Match Windows x64, native macOS or Linux static musl on x64
+  and arm64. Select native X11 or Sway Wayland explicitly on Linux.
+  Preserve manual sessions and earlier setup paths.
+- B. After A, require all twelve ordered operations and reject partial
+  or malformed replies. Check minimal environment and login binding.
+  Test denied capture, disclosure and effects, stale observations,
+  filtered schemas, single dispatch, verification, shutdown and recovery.
+- C. After B, exercise both clients with synthetic fixtures. Distinguish
+  host results from native device qualification. Coordinate the latter
+  after all candidates arrive with [plugin #210](https://github.com/wjhuang88/talos-plugins/issues/210),
+  which owns native delivery, packaging and Kit. No publishing.
+
+## Required reads
+
+Read [I450](../../iterations/I450-computer-visual.md),
+[ADR-178](../../decisions/178-computer-visual.md),
+[Computer](../../reference/COMPUTER.md) and
+[COMPUTER-009](COMPUTER-009-unix-actions.md).

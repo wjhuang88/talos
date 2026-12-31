@@ -129,7 +129,7 @@ the host wall clock. Inspection, updates, finalization and recovery
 apply the limits. Call `finish` to release clean temporary data. A failed
 attempt can survive a successful retry. Revisit inactive runs under
 host policy to prune expired checkpoints. There is no background cleaner.
-See [ADR-178](../decisions/178-automation-traces.md) for the trust boundary.
+See [ADR-179](../decisions/179-automation-traces.md) for the trust boundary.
 
 ### Local Bundle discovery
 

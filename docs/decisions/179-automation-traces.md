@@ -1,4 +1,4 @@
-# ADR-178 Standalone automation traces
+# ADR-179 Standalone automation traces
 
 Status: Proposed for [I449](../iterations/I449-automation-traces.md) / [#1632](https://github.com/wjhuang88/talos/issues/1632)
 

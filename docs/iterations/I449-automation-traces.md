@@ -18,8 +18,8 @@
 | Source Issue | #1632 |
 | Governance Claim PR | #1647 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Sole maintainer delegated unattended completion. Require independent review, CI and a separate decision for #1647. |
-| Implementation PR | Not started |
+| Authorization Evidence | Sole maintainer delegated unattended delivery. [Claim #1647](https://github.com/wjhuang88/talos/pull/1647) is effective. Require independent reviews, CI and a separate decision for #1649. |
+| Implementation PR | #1649 |
 | Last Updated | 2026-12-31 |
 | Handoff / Release Condition | Verify all three external acceptance cases on main, review data boundaries and record the delivery SHA. |
 
@@ -95,7 +95,7 @@ Runtime test build and the standalone SDK consumer before edits.
 
 ### A · Direct and plugin events
 
-[ADR-178](../decisions/178-automation-traces.md) defines the versioned
+[ADR-179](../decisions/179-automation-traces.md) defines the versioned
 projection in [Core](../../crates/talos-core/src/automation.rs).
 The [Runtime entry](../../crates/talos-runtime/src/automation.rs)
 uses no agent, provider, session, key or browser. The host supplies
@@ -219,3 +219,24 @@ Resume at independent technical/API and security review of the full
 candidate. Verify CI on that commit and authorize the merge separately.
 Repeat the offline Rust acceptance on the verified mainline tree with
 a fresh build directory. Keep #1632 open until owner-first closeout.
+
+### Integration on the refreshed target
+
+The first [candidate](https://github.com/wjhuang88/talos/commit/ae4a22fd1c0426bcb6502fb3450e107c81863eab)
+passed the full Linux preflight again. The
+[review](https://github.com/wjhuang88/talos/pull/1649#issuecomment-8254393641)
+and [combined checks](https://github.com/wjhuang88/talos/pull/1649#issuecomment-8254981159)
+covered the intervening #1645 change. The combined tree passed
+6,702 tests, including the new HumanOnce case. The first candidate's
+[Windows workspace](https://github.com/wjhuang88/talos/actions/runs/52967109438/job/163994991763)
+passed all 28 portable trace checks. The
+[macOS workspace](https://github.com/wjhuang88/talos/actions/runs/52967109438/job/163994991579)
+also passed both Unix-only checks and the external fixture in all
+six configurations.
+
+[PR #1651](https://github.com/wjhuang88/talos/pull/1651) recorded the
+Computer decision as ADR-178 on main at
+`82d890bccde5174751d954458ae2156f89539629`. Use ADR-179 for the recorder.
+The integration update preserves both owner chains. The only change
+to the recorder source is the decision reference in a module comment.
+Recheck the revised candidate, independent reviews and CI before merge.
