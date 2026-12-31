@@ -1,6 +1,6 @@
 # OBS-003 Trace automation steps and preserve failure evidence
 
-Status: Review / Claimed
+Status: Complete / Closed
 
 Type: Product and API Story
 
@@ -94,7 +94,7 @@ MCP-004, TOOL-036, OBS-002 and existing hook dispatch unchanged.
 
 | Field | Value |
 |---|---|
-| Claim State | Claimed |
+| Claim State | Closed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | OBS-003 / I449, standalone Rust automation tracing, failure collection, bounded retention and local recovery |
@@ -102,7 +102,7 @@ MCP-004, TOOL-036, OBS-002 and existing hook dispatch unchanged.
 | Source Issue | #1632 |
 | Governance Claim PR | #1647 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Sole maintainer delegated unattended delivery. [Claim #1647](https://github.com/wjhuang88/talos/pull/1647) is effective. Require independent reviews, CI and a separate decision for #1649. |
+| Authorization Evidence | Sole maintainer delegated unattended delivery. [Independent technical, API and security reviews](https://github.com/wjhuang88/talos/pull/1649#issuecomment-8256908306), [CI](https://github.com/wjhuang88/talos/actions/runs/52982806800) and [separate merge decision](https://github.com/wjhuang88/talos/pull/1649#issuecomment-8258581018) for #1649. |
 | Implementation PR | #1649 |
 | Last Updated | 2026-12-31 |
 | Handoff / Release Condition | Verify all three external acceptance cases on main, review data boundaries and record the delivery SHA. |
@@ -128,8 +128,24 @@ authority, application logic and responsibility for stored objects.
 Only the latest update of each retained attempt is in the snapshot.
 The bounded receiver can observe earlier updates.
 
-Wait for the full integration gate, independent reviews, verified
-mainline results and a separate closeout. The host must revisit inactive
-archives for expiration. Blocking native extensions require separate
-process isolation for forced termination. No browser integration,
-release, automatic export, permission or default changes.
+The host must revisit inactive archives for expiration. Blocking
+native extensions require process isolation for forced termination.
+No browser integration, release, automatic export, permission or
+default changes.
+
+## Verified merge
+
+Completion Commit: 20c1d8b6e6edb8dcc9ad648f4dc47284ee05c7fd
+
+[PR #1649](https://github.com/wjhuang88/talos/pull/1649) delivered the standalone Rust recorder and
+[offline consumer](../../../tests/fixtures/runtime-sdk-external/src/automation.rs).
+The consumer verified capture before a host retry, one submission with
+an uncertain outcome and recovery of the committed steps after process
+termination. See the [mainline evidence](../../iterations/I449-automation-traces.md#verified-merge)
+and [ADR-179](../../decisions/179-automation-traces.md).
+
+All three checks passed. A diagnostic alone cannot confirm delivery.
+The host keeps the original error, authorizes collectors, redacts
+evidence and controls access to artifacts. See the
+[SDK guide](../../reference/RUNTIME-SDK-CONTRACT.md#trace-a-script-without-an-agent)
+for timing, recovery and retention limits.
