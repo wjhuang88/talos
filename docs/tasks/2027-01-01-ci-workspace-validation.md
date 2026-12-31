@@ -100,3 +100,16 @@ five-second budget at tests.rs:5043 during concurrent builds. Three isolated
 replays with the same workspace binary passed in 0.86, 0.99 and 1.04 seconds.
 The cause is unconfirmed. Retain the failure and retry without concurrent
 compilation. Next, compare positive and negative transcripts before W3 removal.
+
+## W3 local checkpoint
+
+[W1/W2](../reference/ci-workspace-validation.md) defined the migration at
+`25c5ee7a3`. The replacement verifier accepted the correct Cargo binaries
+in all six original logs before removing calls. All 45 original SDK names
+match the previous selector. Missing, renamed, failed, duplicate, misplaced
+and zero-case fixtures fail. A nonzero Cargo exit propagates. The Linux
+workspace replay selected the permission case once with real PermissionDenied
+and no compiles. Explicit shared composition on the full workspace reused
+the same Agent test binary in 0.34 seconds. Keep the actual Windows and
+macOS results pending. Next, measure the isolated and full paths with the
+unchanged preflight and the updated job commands.

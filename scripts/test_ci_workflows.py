@@ -7,6 +7,9 @@ import shutil
 import subprocess
 from textwrap import dedent
 import unittest
+from unittest.mock import patch
+
+import validate_native_contracts as native
 
 from stage_release_artifacts import CLI
 
@@ -15,6 +18,38 @@ WORKFLOWS = ROOT / ".github/workflows"
 CI = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
 JOBS = dict(re.findall(r"^  ([a-z-]+):\n(.*?)(?=^  [a-z-]+:\n|\Z)", CI.split("jobs:\n", 1)[1], re.M | re.S))
 EXPECTED = {"actions-maintenance.yml", "ci.yml", "pages.yml", "plugin-testkit.yml", "release.yml"}
+
+
+class ContractTests(unittest.TestCase):
+    def test_required_cases_belong_to_their_binary(self):
+        expected = native.STORAGE | native.RUNTIME | native.WINDOWS
+        self.assertEqual([len(names) for names in expected.values()], [7, 3, 10, 15, 10, 4, 4])
+        lines = []
+        for binary, names in expected.items():
+            source = "unittests src/lib.rs" if binary.startswith("talos_") else f"tests/{binary}.rs"
+            lines.append(f"     Running {source} (target/debug/deps/{binary}-1234567890abcdef)")
+            lines.extend(f"test {name} ... ok" for name in names)
+            lines.append(f"test result: ok. {len(names)} passed; 0 failed; 0 ignored; 0 measured; 0 filtered out")
+        transcript = "\n".join(lines)
+        native.require_passes(transcript, expected)
+        native.require_passes(transcript.replace("/", "\\").replace("abcdef)", "abcdef.exe)"), expected)
+        for names in expected.values():
+            case = f"test {names[0]} ... ok"
+            for substitute in ["", case.replace("ok", "FAILED"), case + "\n" + case, "test renamed ... ok"]:
+                with self.assertRaises(ValueError):
+                    native.require_passes(transcript.replace(case, substitute), expected)
+        for invalid in ["test result: ok. 0 passed", transcript.replace("talos_memory-", "other-"),
+                        transcript.replace("test result: ok", "test result: FAILED"),
+                        transcript.replace("tests/i421_notebook.rs", "tests/other.rs"),
+                        transcript + "\n" + transcript]:
+            with self.assertRaises(ValueError):
+                native.require_passes(invalid, expected)
+
+    def test_failed_cargo_cannot_supply_evidence(self):
+        result = subprocess.CompletedProcess(["cargo"], 101, stdout="test expected ... ok")
+        with patch.object(subprocess, "run", return_value=result):
+            with self.assertRaises(subprocess.CalledProcessError):
+                native.verify(("talos-runtime", "--lib"), {"talos_runtime": ("expected",)})
 
 
 class WorkflowTests(unittest.TestCase):
@@ -41,8 +76,27 @@ class WorkflowTests(unittest.TestCase):
         self.assertNotIn("validate_collaboration_claims.sh", JOBS["windows-desktop"])
         self.assertIn("runtime_lease::", JOBS["linux-desktop"])
         for name in ("linux-desktop", "preflight", "windows-workspace"):
-            self.assertEqual(JOBS[name].count("validate_i334_sdk_acceptance.py"), 1)
+            self.assertIn("validate_native_contracts.py", JOBS[name])
+            self.assertNotIn("validate_i334_sdk_acceptance.py", JOBS[name])
             self.assertNotIn("tests::i334_sdk_durable_standalone_interrupt", JOBS[name])
+
+    def test_reuse_workspace_results_without_losing_isolation(self):
+        win = JOBS["windows-workspace"]
+        graph = "cargo test --workspace --locked --features talos-runtime/shared-composition"
+        self.assertIn(graph + " --no-run", win)
+        self.assertIn(graph + " --lib --color never -- --exact $checkpoint --nocapture", win)
+        self.assertIn(graph + " --color never -- --nocapture @filters", win)
+        self.assertIn(f"$checkpoint = '{native.CHECKPOINT}'", win)
+        self.assertLess(win.index("--checkpoint $log"), win.index("@('--skip', $checkpoint)"))
+        self.assertIn("--windows windows-workspace-tests.log", win)
+        for redundant in ("-p talos-agent --lib", "--test i300_native_pull", "--test git_pull_prepared"):
+            self.assertNotIn(redundant, win)
+        mac = JOBS["preflight"]
+        self.assertIn("--features local-storage --lib --test vector_source", mac)
+        self.assertIn('--macos "$RUNNER_TEMP/workspace.log" "$RUNNER_TEMP/local-storage.log"', mac)
+        self.assertIn("filesystem_error=PermissionDenied", mac)
+        self.assertIn("test result: ok. 1 passed", mac)
+        self.assertIn("cargo build --locked -p talos-cli", mac)
 
     def test_only_windows_desktop_runs_the_full_suite_serially(self):
         command = "cargo test -p talos-desktop --features desktop-ui --locked"

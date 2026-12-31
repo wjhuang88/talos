@@ -167,11 +167,8 @@ jobs:
           set -euo pipefail
           cargo check --locked -p talos-runtime --features local-storage
           cargo clippy --locked -p talos-runtime --features local-storage --all-targets -- -D warnings
-          cargo test --locked -p talos-runtime --features local-storage --lib --test vector_source
-
-      - name: I334 named SDK final integration acceptance
-        if: needs.classify-changes.outputs.full_validation != 'false'
-        run: python3 scripts/validate_i334_sdk_acceptance.py
+          cargo test --locked -p talos-runtime --features local-storage --lib --test vector_source --color never 2>&1 | tee "$RUNNER_TEMP/local-storage.log"
+          python3 -B scripts/validate_native_contracts.py --macos "$RUNNER_TEMP/workspace.log" "$RUNNER_TEMP/local-storage.log"
 
       - name: Pending-store permission-denial regression
         if: needs.classify-changes.outputs.full_validation != 'false'
@@ -179,9 +176,10 @@ jobs:
         run: |
           set -euo pipefail
           result_log="$(mktemp)"
-          cargo test --locked -p talos-session --lib \
+          cargo test --locked --workspace --lib --color never \
             pending_submission::tests::recovery_preserves_filesystem_permission_errors \
             -- --exact --nocapture 2>&1 | tee "${result_log}"
+          grep -Fx 'test pending_submission::tests::recovery_preserves_filesystem_permission_errors ... ok' "${result_log}"
           grep -F 'test result: ok. 1 passed; 0 failed; 0 ignored' "${result_log}"
           grep -F 'pending-journal permission fixture filesystem_error=PermissionDenied' "${result_log}"
 
@@ -645,10 +643,6 @@ jobs:
           }
           cargo test -p talos-tools --features git --locked --test windows_git_preparation_gate
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test -p talos-runtime --features shared-composition --locked --test i300_native_pull
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test -p talos-mcp --locked --test git_pull_prepared
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           foreach ($test in $tests) {
             if ($listed -notcontains "${test}: test") {
               throw "Required Windows Git regression is missing: $test"
@@ -685,18 +679,12 @@ jobs:
           cargo test -p talos-tools --features shell --locked --test windows_powershell_acceptance -- --exact --nocapture $integration
           exit $LASTEXITCODE
 
-      # Keep cold compilation outside the workspace execution watchdog. The
-      # full checkpoint uses its package feature set, which can produce a
-      # different agent binary from the workspace-unified test build.
+      # Keep compilation outside the execution watchdog. Select the same
+      # workspace graph for the isolated checkpoint and the ordinary suite.
       - name: Build Windows workspace test binaries
         timeout-minutes: 20
         shell: pwsh
-        run: |
-          if ($env:TALOS_TEST_CHECKPOINT_FIXTURE -eq 'full') {
-            cargo test --locked -p talos-agent --lib --no-run
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
-          cargo test --workspace --locked --no-run
+        run: cargo test --workspace --locked --features talos-runtime/shared-composition --no-run
 
       - name: Test workspace
         id: workspace
@@ -797,14 +785,16 @@ jobs:
             $checkpoint = 'session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor'
             $filters = @()
             if ($env:TALOS_TEST_CHECKPOINT_FIXTURE -eq 'full') {
-              $listed = @(cargo test --locked -p talos-agent --lib -- --list)
-              if ($LASTEXITCODE -ne 0 -or "${checkpoint}: test" -notin $listed) { throw "Missing checkpoint regression" }
-              cargo test --locked -p talos-agent --lib $checkpoint -- --exact --nocapture
+              $log = Join-Path $env:RUNNER_TEMP 'agent-checkpoint.log'
+              cargo test --workspace --locked --features talos-runtime/shared-composition --lib --color never -- --exact $checkpoint --nocapture 2>&1 |
+                Tee-Object -FilePath $log
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+              python -B scripts/validate_native_contracts.py --checkpoint $log
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
               $filters = @('--skip', $checkpoint)
             }
             "started=true" >> $env:GITHUB_OUTPUT
-            cargo test --workspace --locked -- --nocapture @filters 2>&1 | Tee-Object -FilePath windows-workspace-tests.log
+            cargo test --workspace --locked --features talos-runtime/shared-composition --color never -- --nocapture @filters 2>&1 | Tee-Object -FilePath windows-workspace-tests.log
             $testExit = $LASTEXITCODE
           } finally {
             Stop-Job -Job $observer -ErrorAction SilentlyContinue
@@ -824,8 +814,8 @@ jobs:
             exit 1
           }
 
-      - name: I334 named SDK final integration acceptance
-        run: python scripts/validate_i334_sdk_acceptance.py
+      - name: Native Git coverage and isolated SDK contracts
+        run: python -B scripts/validate_native_contracts.py --windows windows-workspace-tests.log
 
       - name: Diagnose concurrent SQLite WAL path spelling
         # Run after workspace tests even when they failed; retain both outcomes.
@@ -948,8 +938,8 @@ jobs:
           cargo test --locked -p talos-session --lib runtime_lease:: -- --format pretty --color never |
             tee "$RUNNER_TEMP/session-lease.log"
           grep -Eq '^test .*runtime_lease::.* \.\.\. ok$' "$RUNNER_TEMP/session-lease.log"
-      - name: I334 named SDK final integration acceptance
-        run: python3 scripts/validate_i334_sdk_acceptance.py
+      - name: SDK and storage contracts
+        run: python3 -B scripts/validate_native_contracts.py
 
       - name: Desktop explicit feature validation
         shell: bash
