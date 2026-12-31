@@ -9,6 +9,8 @@ pub(super) fn is_effect(op: &Op) -> bool {
     actions::effect(op)
 }
 mod application;
+#[cfg(target_os = "linux")]
+mod desktop;
 mod peer;
 mod profile;
 mod task;
@@ -104,6 +106,8 @@ struct Target {
     actions: Option<Arc<Actions>>,
     #[cfg(target_os = "linux")]
     address: String,
+    #[cfg(target_os = "linux")]
+    desktop: Option<desktop::Desktop>,
 }
 
 // Restrict action launch to one explicit local endpoint. The trusted
@@ -142,6 +146,8 @@ impl Target {
             actions: None,
             #[cfg(target_os = "linux")]
             address,
+            #[cfg(target_os = "linux")]
+            desktop: None,
         })
     }
 }
@@ -238,6 +244,11 @@ impl LocalComputer {
         #[cfg(target_os = "linux")]
         if action_scope.is_some() && !local_action_bus(&target.address) {
             return Err(SelectionError::Target);
+        }
+        #[cfg(target_os = "linux")]
+        if package_target.requires_visual() {
+            target.desktop =
+                Some(desktop::Desktop::current(package_target).ok_or(SelectionError::Target)?);
         }
         target.actions = action_scope.map(|scope| Arc::new(Actions::new(scope, package_target)));
         let profile = Arc::new(Profile::lock(home)?);

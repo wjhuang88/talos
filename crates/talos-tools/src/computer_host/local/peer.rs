@@ -161,6 +161,15 @@ impl Peer {
                 .stderr(Stdio::null());
             #[cfg(target_os = "linux")]
             command.env("DBUS_SESSION_BUS_ADDRESS", &target.address);
+            #[cfg(target_os = "linux")]
+            if let Some(actions) = &target.actions
+                && actions.target.requires_visual()
+            {
+                let desktop = super::desktop::Desktop::current(actions.target)
+                    .filter(|d| Some(d) == target.desktop.as_ref())
+                    .ok_or("Computer visual session changed before launch.")?;
+                command.envs(desktop.env);
+            }
             isolate_terminal_input(&mut command, true);
             apply_process_hardening(&mut command);
             #[cfg(target_os = "linux")]

@@ -280,14 +280,23 @@ the target explicitly and cannot fall back to another package.
   require static musl for the same CPU. On macOS use a matching native
   build. Both are limited to x86_64 and aarch64 and semantic controls.
 - [Windows x64 MSVC](COMPUTER.md#window-actions-on-windows) uses
-  `ComputerPackageTarget::WindowsActions`. Only this profile permits
+  `ComputerPackageTarget::WindowsActions`. This profile permits
   separately approved visual operations. Pass
   `ImageInputCapability::Unsupported` for a text model and `Unknown`
   for uncertain support.
 
 `setup_actions` selects the corresponding profile for this build.
 For explicit selection pass that variant to `ComputerTasks::setup_for`.
-Manual selection rejects both variants. Neither selects a 0.1.0 helper.
+Manual selection rejects all action variants.
+
+For [full visual tasks](COMPUTER.md#full-visual-tasks) replace the setup
+call below with `ComputerTasks::setup_visual(home, package, digest, target).await?`.
+Choose `ComputerPackageTarget::{WindowsVisual, MacVisual, X11Visual, WaylandVisual}`
+explicitly. Require all twelve operations after app approval. For a visual
+intent, review capture and disclosure after each single-window inventory.
+Declining either or losing model image support ends that visual task.
+Call `tasks.take_over()` to interrupt pending review and await
+`tasks.shutdown()` before discarding the receiver.
 
 ```rust
 use std::{path::{Path, PathBuf}, sync::Arc};
@@ -324,17 +333,17 @@ user just reviewed. Close stale dialogs and discard unanswered senders.
 |---|---|
 | `ActionAccess` | Check PID and executable. Review the scope, limited label disclosure, current model and ten-minute maximum. |
 | `Capture` | Confirm local client-area capture for this window, including verification images. |
-| `Disclose` | Independently approve sharing those images with this model. Explain provider retention. Declining either visual decision leaves semantic access. |
+| `Disclose` | Independently approve sharing those images with this model. Explain provider retention. Only legacy Windows action setup retains semantic access on refusal. |
 | `Action` | Check the app, effect and entire escaped request, including reference, coordinates, key or literal. Keep approval separate from the target desktop. |
 
 Action setup adds `act` for eligible button invocations. Only `replace`
-can propose an overwrite. Linux and macOS reject `inspect_with_vision`
+can propose an overwrite. The UnixActions selector rejects `inspect_with_vision`
 and `act_with_vision` even if the model accepts images. Neither `Capture`
 nor `Disclose` occurs on those paths. Windows offers the two visual
 intents to an image-capable model.
 The runtime requests capabilities after consent, opens the session and
 narrows the operation schema on each round. Use `list_windows` then
-`observe_semantic` to locate controls. A visual intent can prompt for
+`observe_semantic` to locate controls. Legacy Windows visual access can prompt for
 both decisions at the first semantic observation. Only `observe` supplies
 a pixel basis. Use one original call per response. Each successful
 effect returns a **new observation** for verification. A GTK button

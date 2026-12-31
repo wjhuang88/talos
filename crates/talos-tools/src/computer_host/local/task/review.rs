@@ -56,7 +56,8 @@ impl Policy {
             Op::ListWindows { .. } => "Checking the active window",
             Op::CloseSession { .. } => "Closing access",
             Op::ObserveSemantic(window) => {
-                if self.visual.swap(false, Ordering::AcqRel)
+                if !actions.target.requires_visual()
+                    && self.visual.swap(false, Ordering::AcqRel)
                     && self.image_input.load(Ordering::Acquire)
                     && actions.can_capture()
                 {
@@ -127,12 +128,17 @@ impl Policy {
             };
             let deadline = (Instant::now() + REVIEW).min(self.expires);
             self.session.events.try_send(question).ok()?;
-            let result = tokio::time::timeout_at(deadline, answer).await.ok()?;
+            let result = tokio::select! {
+                biased;
+                () = self.stop.cancelled() => return None,
+                () = self.session.events.closed() => return None,
+                result = tokio::time::timeout_at(deadline, answer) => result.ok()?,
+            };
             if !self.live() || Instant::now() >= deadline {
                 return None;
             }
             if result.is_err() {
-                return Some(());
+                return (!actions.target.requires_visual()).then_some(());
             }
         }
         if self.image_input.load(Ordering::Acquire) {
@@ -194,6 +200,19 @@ impl Binding {
             }
             let receipt: ComputerSuccess =
                 serde_json::from_str(&output.output.result.content).map_err(|_| Error::Denied)?;
+            if let ComputerSuccess::Windows(windows) = &receipt
+                && actions.target.requires_visual()
+                && self.policy.visual.load(Ordering::Acquire)
+            {
+                let window = windows.first().ok_or(Error::Denied)?;
+                self.policy
+                    .review_vision(actions, window)
+                    .await
+                    .ok_or(Error::Denied)?;
+                if !self.policy.image_input.load(Ordering::Acquire) {
+                    return Err(Error::Denied);
+                }
+            }
             if let ComputerSuccess::Observed { observation, .. } = &receipt {
                 if output.images.len() != 1 || !self.policy.image_input.load(Ordering::Acquire) {
                     return Err(Error::Denied);

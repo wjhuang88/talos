@@ -376,7 +376,11 @@ async fn failed_cleanup_is_sticky_and_pending_requires_explicit_recovery() {
 fn action_policy(host: &ComputerTasks, window: &WindowRef, images: bool) -> Policy {
     let actions = Arc::new(Actions::new(
         Scope::Act,
-        ComputerPackageTarget::WindowsActions,
+        if host.visual_enabled() {
+            host.0.package_target
+        } else {
+            ComputerPackageTarget::WindowsActions
+        },
     ));
     for (op, reply) in [
         (
@@ -539,10 +543,13 @@ async fn vision_downgrade_retires_preparations_grants_and_images_without_revival
         }
     }
 
-    for stage in ["idle", "prepared", "authorized"] {
+    for stage in ["idle", "prepared", "authorized", "full"] {
         let (mut host, mut events) = setup();
-        Arc::get_mut(&mut host.0).expect("new").package_target =
-            ComputerPackageTarget::WindowsActions;
+        Arc::get_mut(&mut host.0).expect("new").package_target = if stage == "full" {
+            ComputerPackageTarget::X11Visual
+        } else {
+            ComputerPackageTarget::WindowsActions
+        };
         let w = window();
         let policy = Arc::new(action_policy(&host, &w, true));
         let actions = policy.actions.as_ref().expect("actions");
@@ -588,7 +595,12 @@ async fn vision_downgrade_retires_preparations_grants_and_images_without_revival
                 assert!(!schema.to_string().contains("type_text"));
             }
         };
-        if stage == "idle" {
+        if stage == "full" {
+            downgrade();
+            assert!(task.revoked());
+            assert!(!actions.current_image(&id));
+            assert!(!actions.permits(&op));
+        } else if stage == "idle" {
             downgrade();
             assert!(!task.revoked());
             assert!(!policy.visual.load(Ordering::Acquire));
@@ -628,5 +640,73 @@ async fn vision_downgrade_retires_preparations_grants_and_images_without_revival
         }
         assert!(events.try_recv().is_err());
         assert!(!device.1.load(Ordering::Acquire));
+    }
+}
+
+#[tokio::test]
+async fn full_visual_routes_filter_model_support_and_require_both_decisions() {
+    use ComputerPackageTarget::*;
+    for route in [WindowsVisual, MacVisual, X11Visual, WaylandVisual] {
+        for (capture, disclose) in [(false, false), (true, false), (true, true)] {
+            let (mut host, mut events) = setup();
+            Arc::get_mut(&mut host.0).expect("new").package_target = route;
+            let task = host.begin_computer_task(Uuid::new_v4()).expect("task");
+            for images in [true, false] {
+                let schema = task.parameters_for_model(images).expect("schema");
+                assert_eq!(schema.to_string().contains("act_with_vision"), images);
+            }
+            assert!(
+                task.clone()
+                    .prepare(br#"{"application":"Example","intent":"act_with_vision"}"#)
+                    .is_err()
+            );
+            let w = window();
+            let policy = Arc::new(action_policy(&host, &w, true));
+            let actions = policy.actions.as_ref().expect("actions");
+            let mut binding = Binding {
+                host: Weak::new(),
+                policy: policy.clone(),
+                inventory: Inventory::default(),
+            };
+            let list = Op::ListWindows { session: w.session };
+            let receipt = serde_json::json!({"windows":[w]}).to_string();
+            let output = || ToolExecutionOutput::success(receipt.clone()).into();
+            let (result, ()) = tokio::join!(binding.finish(&list, output()), async {
+                let Some(ComputerEvent::Capture { approve, .. }) = events.recv().await else {
+                    panic!("capture")
+                };
+                if capture {
+                    approve.send(()).expect("capture");
+                    let Some(ComputerEvent::Disclose { approve, .. }) = events.recv().await else {
+                        panic!("disclose")
+                    };
+                    if disclose {
+                        approve.send(()).expect("disclose");
+                    }
+                }
+            });
+            assert_eq!(result.is_ok(), disclose);
+            assert_eq!(actions.permits(&Op::Observe(w.clone())), disclose);
+            if disclose {
+                actions
+                    .accept(&list, &receipt, Instant::now())
+                    .expect("new inventory");
+                assert!(!actions.permits(&Op::Observe(w)));
+                let (result, _held) = tokio::time::timeout(Duration::from_secs(2), async {
+                    tokio::join!(binding.finish(&list, output()), async {
+                        let Some(ComputerEvent::Capture { approve, .. }) = events.recv().await
+                        else {
+                            panic!("new capture")
+                        };
+                        policy.stop.cancel();
+                        approve
+                    })
+                })
+                .await
+                .expect("stop interrupts approval");
+                assert!(result.is_err());
+            }
+            assert!(events.try_recv().is_err());
+        }
     }
 }

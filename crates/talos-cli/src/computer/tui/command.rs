@@ -7,7 +7,7 @@ use std::{
     sync::{Arc, Mutex, MutexGuard},
 };
 use talos_core::session::SessionOp;
-use talos_tools::computer_host::local::{ComputerTasks, LocalComputer};
+use talos_tools::computer_host::local::{ComputerPackageTarget, ComputerTasks, LocalComputer};
 use talos_tui::computer::{Operation, Page, Request};
 use tokio::{
     sync::{mpsc, oneshot, watch},
@@ -15,8 +15,20 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 
-const USAGE: &str = "Use /computer setup for ordinary chat or /computer enable to select manually.\nFor local 0.2.0 actions use /computer actions SHA256 PATH.\nFor a trusted local build append SHA256 /absolute/file.tbnd.\n/computer status, /computer stop or /computer disable";
+const USAGE: &str = "Use /computer setup for ordinary chat or /computer enable to select manually.\nFor local 0.2.0 actions use /computer actions SHA256 PATH.\nFor full actions use /computer visual windows|macos|x11|wayland SHA256 PATH.\nFor a trusted local build append SHA256 /absolute/file.tbnd.\n/computer status, /computer stop or /computer disable";
 type Sender = mpsc::Sender<SessionOp>;
+
+fn visual_choice(choice: &str) -> Result<(ComputerPackageTarget, &str)> {
+    let (route, rest) = choice.split_once(' ').context(USAGE)?;
+    let target = match route {
+        "windows" => ComputerPackageTarget::WindowsVisual,
+        "macos" => ComputerPackageTarget::MacVisual,
+        "x11" => ComputerPackageTarget::X11Visual,
+        "wayland" => ComputerPackageTarget::WaylandVisual,
+        _ => bail!(USAGE),
+    };
+    Ok((target, rest.trim_start()))
+}
 
 fn platform() -> Result<&'static str> {
     talos_plugin::archive::computer_target().context("Unsupported build target for Computer.")
@@ -164,7 +176,7 @@ impl Dialog {
             _ => {}
         }
         let (mode, choice) = args.split_once(' ').unwrap_or((args, ""));
-        if !matches!(mode, "setup" | "enable" | "actions") {
+        if !matches!(mode, "setup" | "enable" | "actions" | "visual") {
             bail!(USAGE);
         }
         ensure!(
@@ -186,7 +198,13 @@ impl Dialog {
 
     async fn select(&self, choice: &str, mode: &str) -> Result<String> {
         let tasks = mode != "enable";
-        let actions = mode == "actions";
+        let (route, choice) = if mode == "visual" {
+            let (target, rest) = visual_choice(choice)?;
+            (Some(target), rest)
+        } else {
+            (None, choice)
+        };
+        let actions = mode == "actions" || route.is_some();
         ensure!(
             !actions || !choice.is_empty(),
             "Use /computer actions SHA256 PATH with a trusted local 0.2.0 package. Run talos diagnostics computer for the required build."
@@ -221,7 +239,9 @@ impl Dialog {
             }
         };
         if tasks {
-            let profile = if actions && cfg!(unix) {
+            let profile = if route.is_some() {
+                "Full visual actions (0.2.0)"
+            } else if actions && cfg!(unix) {
                 "Semantic actions (0.2.0)"
             } else if actions {
                 "Window actions (0.2.0)"
@@ -231,7 +251,10 @@ impl Dialog {
             let mut info = format!(
                 "{profile} in this conversation\n{source}\nTarget {platform}\nFile {file:?}\nSHA-256 {digest}"
             );
-            let (tool, requests) = if actions {
+            let (tool, requests) = if let Some(target) = route {
+                info.push_str(&format!("\nRoute {target:?}"));
+                ComputerTasks::setup_visual(&home, file, digest, target).await?
+            } else if actions {
                 ComputerTasks::setup_actions(&home, file, digest).await?
             } else {
                 ComputerTasks::setup(&home, file, digest).await?
@@ -240,7 +263,7 @@ impl Dialog {
                 info.push_str(&format!("\nHelper {} (static musl)", tool.package_target()));
             }
             let prompt = if actions {
-                let limits = if cfg!(unix) {
+                let limits = if cfg!(unix) && route.is_none() {
                     "Each invocation or complete replacement needs approval. No screenshots or gestures."
                 } else {
                     "Capture, model disclosure and each action require separate decisions. Use a separate review surface. Local input can invalidate the target."
@@ -258,7 +281,7 @@ impl Dialog {
             self.binding
                 .setup(tool, requests, info, self.ui.clone(), deadline)?;
             if actions {
-                let usage = if cfg!(unix) {
+                let usage = if cfg!(unix) && route.is_none() {
                     "Ask to inspect controls, invoke a named button or replace the only editable value."
                 } else {
                     "Request a control by name. For a custom region request window observation."
@@ -338,6 +361,26 @@ impl Dialog {
 mod tests {
     use super::*;
     use crate::session_transition::{SessionPlugins, attach_session_plugins};
+
+    #[test]
+    fn visual_choice_requires_an_explicit_route() {
+        use ComputerPackageTarget::*;
+        for (name, target) in [
+            ("x11", X11Visual),
+            ("wayland", WaylandVisual),
+            ("macos", MacVisual),
+            ("windows", WindowsVisual),
+        ] {
+            let input = format!("{name} digest /absolute/package.tbnd");
+            assert_eq!(
+                visual_choice(&input).expect("route"),
+                (target, "digest /absolute/package.tbnd")
+            );
+        }
+        for input in ["", "auto digest /file", "x11", "digest /file"] {
+            assert!(visual_choice(input).is_err());
+        }
+    }
 
     #[tokio::test]
     async fn reviewed_answer_is_invalid_after_expiry_cancel_or_actor_change() {

@@ -15,7 +15,12 @@ fn identity(app: &ComputerTarget) -> String {
 }
 
 impl SessionUi {
-    fn task_event(&self, event: ComputerEvent) -> Option<()> {
+    fn task_event(&self, event: ComputerEvent, visual: bool) -> Option<()> {
+        let decline = if visual {
+            "Esc stops this visual task."
+        } else {
+            "Esc keeps semantic access only."
+        };
         match event {
             ComputerEvent::Choose { candidates, reply } => self
                 .updates
@@ -57,13 +62,15 @@ impl SessionUi {
                     ComputerActionScope::Replace => {
                         "Ask before each complete replacement of an editable value."
                     }
-                    ComputerActionScope::Act if cfg!(unix) => "Ask before each button invocation.",
+                    ComputerActionScope::Act if cfg!(unix) && !visual => {
+                        "Ask before each button invocation."
+                    }
                     ComputerActionScope::Act => {
                         "Ask before each control invocation, click, scroll, key or insertion."
                     }
                     _ => return None,
                 };
-                let capture = if cfg!(unix) {
+                let capture = if cfg!(unix) && !visual {
                     "No screenshots or gestures."
                 } else {
                     "Screenshots require two additional decisions."
@@ -86,7 +93,7 @@ impl SessionUi {
                 approve,
             } => {
                 let review = format!(
-                    "{}\nWindow {}\nAllow local capture of this one approved client area for the current task, including verification after each visual action? Only use an isolated window with synthetic content. Esc keeps semantic access only. A separate decision controls sending images.",
+                    "{}\nWindow {}\nAllow local capture of this one approved client area for the current task, including verification after each visual action? Only use an isolated window with synthetic content. {decline} A separate decision controls sending images.",
                     identity(&target),
                     window.window
                 );
@@ -104,7 +111,7 @@ impl SessionUi {
                 approve,
             } => {
                 let review = format!(
-                    "{}\nWindow {}\nSend each requested image of this window, including verification images, to this conversation's current model for the task? The provider can retain it. Esc continues with semantic controls only.",
+                    "{}\nWindow {}\nSend each requested image of this window, including verification images, to this conversation's current model for the task? The provider can retain it. {decline}",
                     identity(&target),
                     window.window
                 );
@@ -226,7 +233,7 @@ impl Binding {
                     () = ui.updates.closed() => break,
                     () = ui.operations.closed() => break,
                     event = events.recv() => {
-                        if event.and_then(|event| ui.task_event(event)).is_none() { break; }
+                        if event.and_then(|event| ui.task_event(event, tool.visual_enabled())).is_none() { break; }
                     }
                 }
             }
@@ -242,11 +249,60 @@ impl Binding {
                 drop(cleanup);
             }
             if let Err(text) = outcome {
-                let _ = ui.task_event(ComputerEvent::Notice(text));
+                let _ = ui.task_event(ComputerEvent::Notice(text), false);
             }
-            let _ = ui.task_event(ComputerEvent::Idle);
+            let _ = ui.task_event(ComputerEvent::Idle, false);
             finished.send_replace(Some(outcome));
         });
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn visual_review_requires_two_distinct_private_answers() {
+        let (operations, mut rx) = mpsc::channel(2);
+        let ui = SessionUi {
+            operations,
+            updates: mpsc::channel(1).0,
+            notices: mpsc::unbounded_channel().0,
+            unsafe_cleanup: Default::default(),
+        };
+        let target = ComputerTarget {
+            pid: 42,
+            executable: "fixture".into(),
+        };
+        let window = talos_core::computer::WindowRef {
+            session: uuid::Uuid::new_v4(),
+            window: uuid::Uuid::new_v4(),
+        };
+        for disclose in [false, true] {
+            let (approve, mut answer) = tokio::sync::oneshot::channel();
+            let target = target.clone();
+            let window = window.clone();
+            let event = if disclose {
+                ComputerEvent::Disclose {
+                    target,
+                    window,
+                    approve,
+                }
+            } else {
+                ComputerEvent::Capture {
+                    target,
+                    window,
+                    approve,
+                }
+            };
+            ui.task_event(event, true).expect("private decision");
+            let prompt = rx.try_recv().expect("prompt");
+            assert!(prompt.review.contains("Esc stops this visual task"));
+            assert_eq!(prompt.review.contains("provider can retain"), disclose);
+            assert!(answer.try_recv().is_err());
+            prompt.approve.send(()).expect("answer");
+            answer.try_recv().expect("approved");
+        }
     }
 }
