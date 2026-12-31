@@ -1,6 +1,10 @@
 # OBS-003 Trace automation steps and preserve failure evidence
 
-Status: Intake / Unclaimed
+Status: Ready / Unclaimed
+
+Type: Product and API Story
+
+Parent Epic: None
 
 Source: [GitHub Issue #1632](https://github.com/wjhuang88/talos/issues/1632)
 
@@ -10,7 +14,7 @@ a retry, navigation or cleanup changes the page, the host needs to
 record the original error and what it knows about delivery. A missing
 response alone cannot tell the operator whether submission succeeded.
 
-## Scope to refine
+## Scope
 
 - Accept direct reports and optional plugin hook events. Correlate a
   versioned event with its run, step, parent, attempt, sequence, timing
@@ -34,8 +38,9 @@ response alone cannot tell the operator whether submission succeeded.
 
 The host controls browser integration, authorization, interpretation,
 display and export. Keep the requested SDK independent of any particular
-browser or GUI framework. This entry records the request only. API,
-storage and permission decisions, assignment and scheduling remain open.
+browser or GUI framework. Keep the protocol types in talos-core, the
+standalone facade in talos-runtime and the optional event adapter
+compatible with talos-plugin. No changes to existing hook dispatch.
 
 ## Requested checks
 
@@ -49,6 +54,42 @@ storage and permission decisions, assignment and scheduling remain open.
    retention and account isolation, check that sensitive fields never
    reach disk and verify that disabled collection creates no extra files.
 
+## Acceptance and boundaries
+
+Select all three [requested checks](#requested-checks) for
+[I449](../../iterations/I449-automation-traces.md). Use an independent
+Rust entry point in talos-runtime. Accept direct events and correlate
+actual proposal and observation hooks without trusting either as proof
+of delivery. A closed, versioned event records only typed facts. Keep
+optional diagnostic links separate from chat. No provider, API key,
+session, model, browser or running Agent is required.
+
+Given a failed attempt, when the host calls the failure barrier,
+record its cause before collection. Return control within the budget.
+Given one submission with a lost response, when the collector fails,
+preserve the original timeout and an unknown outcome. Given an
+interrupted process, when a new reader opens the same scope, show
+committed steps and gaps. Verify each case offline.
+
+The host keeps the original error, delivery judgment, authorization,
+retry and cleanup. Record the failure before starting any authorized
+asynchronous collection. Bound the wait and report missing evidence on
+refusal, unsafe input, stall, crash or storage error. Never initiate an
+operation or infer its success. Exclude free text, credentials, raw
+images, payloads, automatic uploads, model disclosure and routine logging.
+Use typed references for separately authorized, redacted objects.
+
+Bound retained steps, encoded bytes and age, including failure evidence.
+Prefer recent failure context under pressure. Report gaps and clean up
+temporary data on success. Persistence requires an explicit host-approved
+private location. Isolate accounts and runs, reject ambiguous records
+and recover committed events after real process interruption.
+
+Update the [SDK guide](../../reference/RUNTIME-SDK-CONTRACT.md) and the
+[external Rust consumer](../../../tests/fixtures/runtime-sdk-external/src/main.rs).
+Keep residuals here and in #1632 until verified closeout. Leave
+MCP-004, TOOL-036, OBS-002 and existing hook dispatch unchanged.
+
 ## Collaboration Claim
 
 | Field | Value |
@@ -59,7 +100,7 @@ storage and permission decisions, assignment and scheduling remain open.
 | Work Slice | Intake for step tracing and failure evidence in standalone automation |
 | Claimed At | Not applicable |
 | Source Issue | #1632 |
-| Governance Claim PR | Not applicable |
+| Governance Claim PR | Pending |
 | Authorization Mode | Not applicable |
 | Authorization Evidence | Not applicable |
 | Implementation PR | Not started |

@@ -1,3 +1,5 @@
+[OBS-003](../backlog/active/OBS-003-automation-traces.md) / [I449](I449-automation-traces.md) / [#1632](https://github.com/wjhuang88/talos/issues/1632) · Ready / Unclaimed. Select all three external Rust scenarios for independent recording, bounded capture and private recovery. [Required reads](../backlog/active/OBS-003-automation-traces.md#required-reads).
+
 [PROVIDER-010](../backlog/active/PROVIDER-010-streamed-tool-recovery.md) / [I448](I448-streamed-tool-recovery.md) / [#1641](https://github.com/wjhuang88/talos/issues/1641) · Complete / Closed. One bounded correction with preserved receipts and redacted SDK evidence in [PR #1646](https://github.com/wjhuang88/talos/pull/1646) at `58d7e2a92`. [Required reads](../backlog/active/PROVIDER-010-streamed-tool-recovery.md#required-reads).
 
 [I445](I445-unix-computer-actions.md#verified-merge) · [COMPUTER-009](../backlog/active/COMPUTER-009-unix-actions.md) / [#1629](https://github.com/wjhuang88/talos/issues/1629) · Complete / Closed. Linux and macOS semantic actions in [PR #1631](https://github.com/wjhuang88/talos/pull/1631) at `ed610f78e`.
