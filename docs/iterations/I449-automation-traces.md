@@ -1,6 +1,6 @@
 # I449 Standalone automation traces and failure evidence
 
-> Document status: Planned
+> Document status: Active
 > Published plan date: 2026-12-31
 > Baseline: 58d7e2a92a00d80c89a0b8bf60e5567c7eb92391
 > Planned objective: Let a Rust host keep failure evidence before changing the scene.
@@ -10,18 +10,18 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
-| Responsible Actor | Not assigned |
-| Executing Agent | Not assigned |
-| Work Slice | Intake for step tracing and failure evidence in standalone automation |
-| Claimed At | Not applicable |
+| Claim State | Claimed |
+| Responsible Actor | @wjhuang88 |
+| Executing Agent | Codex / GPT-6 |
+| Work Slice | OBS-003 / I449, standalone Rust automation tracing, failure collection, bounded retention and local recovery |
+| Claimed At | 2026-12-31 |
 | Source Issue | #1632 |
-| Governance Claim PR | Pending |
-| Authorization Mode | Not applicable |
-| Authorization Evidence | Not applicable |
+| Governance Claim PR | #1647 |
+| Authorization Mode | Single-maintainer merge |
+| Authorization Evidence | Sole maintainer delegated unattended completion. Require independent review, CI and a separate decision for #1647. |
 | Implementation PR | Not started |
 | Last Updated | 2026-12-31 |
-| Handoff / Release Condition | Refine the lifecycle, authorization and retention contract before selection. |
+| Handoff / Release Condition | Verify all three external acceptance cases on main, review data boundaries and record the delivery SHA. |
 
 ## Selection and dependencies
 

@@ -1,4 +1,4 @@
-[OBS-003](../backlog/active/OBS-003-automation-traces.md) / [I449](I449-automation-traces.md) / [#1632](https://github.com/wjhuang88/talos/issues/1632) · Ready / Unclaimed. Select all three external Rust scenarios for independent recording, bounded capture and private recovery. [Required reads](../backlog/active/OBS-003-automation-traces.md#required-reads).
+[OBS-003](../backlog/active/OBS-003-automation-traces.md) / [I449](I449-automation-traces.md) / [#1632](https://github.com/wjhuang88/talos/issues/1632) · In Progress / Claimed. Verify offline step tracing, authorized failure capture and isolated restart in the public Rust SDK. [Required reads](../backlog/active/OBS-003-automation-traces.md#required-reads).
 
 [PROVIDER-010](../backlog/active/PROVIDER-010-streamed-tool-recovery.md) / [I448](I448-streamed-tool-recovery.md) / [#1641](https://github.com/wjhuang88/talos/issues/1641) · Complete / Closed. One bounded correction with preserved receipts and redacted SDK evidence in [PR #1646](https://github.com/wjhuang88/talos/pull/1646) at `58d7e2a92`. [Required reads](../backlog/active/PROVIDER-010-streamed-tool-recovery.md#required-reads).
 
