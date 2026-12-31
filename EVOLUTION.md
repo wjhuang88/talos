@@ -5,6 +5,15 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-31 - Test expiry across clock changes
+
+- Trigger: Reviewing [I449](docs/iterations/I449-automation-traces.md) retention.
+- Symptom: A second inspection could show evidence the first inspection had already reported as expired.
+- Root cause: The recorder pruned only the returned copy. A wall clock adjustment could put the original back inside the retention window.
+- Fix: Prune the live window and checkpoint changes. Keep active handoff and retry state separate so that expiry cannot reset delivery or numbering.
+- Prevention: Move the inspection clock across both ends of the window and back. Check the next inspection, the next attempt and a reopened checkpoint.
+- Promoted to rule/check: [Runtime tests](crates/talos-runtime/src/automation/tests.rs) for irreversible inspection and expiry across reopen.
+
 ## 2026-12-31 - Isolate Cargo targets for worktree comparisons
 
 - Trigger: Comparing the [I448](docs/iterations/I448-streamed-tool-recovery.md) fixture on two worktrees.
@@ -779,6 +788,7 @@ In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the reques
 
 ## Lesson Index
 
+- [Test expiry across clock changes](#2026-12-31---test-expiry-across-clock-changes) (I449).
 - [Isolate Cargo targets for worktree comparisons](#2026-12-31---isolate-cargo-targets-for-worktree-comparisons) (I448).
 
 - [Account for file handles after a timeout](#2026-12-30---account-for-file-handles-after-a-timeout) (I444).

@@ -1,6 +1,7 @@
 //! Talos core — foundation types, core traits, and error definitions.
 
 pub mod approval;
+pub mod automation;
 pub mod background_job;
 pub mod capability;
 pub mod computer;

@@ -7,6 +7,130 @@ pre-1.0 contract: the surface is usable but not yet semver-stable. REL-002 gates
 
 ## Supported Embedding Surface
 
+### Trace a script without an agent
+
+Use `talos_runtime::automation` directly. It requires no provider, key,
+session, chat history, browser or extra feature. The
+[offline Rust consumer](../../tests/fixtures/runtime-sdk-external/src/automation.rs)
+runs all three cases with cached dependencies from the repository root.
+
+```sh
+cargo run --offline --locked --manifest-path tests/fixtures/runtime-sdk-external/Cargo.toml -- --automation-trace
+```
+
+Create one `Trace` per run on a Tokio runtime with timers. Pass a
+non-secret account UUID and a fresh run UUID. The recorder starts in
+memory. It does no I/O by default. Use increasing step numbers with an
+optional earlier parent number. Repeating the last failed step with
+the same parent records a new attempt. Only the host can initiate a
+retry. Never use a report as authorization to submit an operation.
+
+```rust
+use std::{io, time::Duration};
+use talos_runtime::automation::{
+    Capture, Cause, Failure, FailureKind, Retention, Scope, Trace, TraceError, Uuid,
+};
+
+async fn start(account: Uuid) -> Result<Trace, TraceError> {
+    let scope = Scope { account, run: Uuid::new_v4() };
+    let mut trace = Trace::new(scope, Retention::default())?;
+    trace.begin(12, Some(11)).await?;
+    Ok(trace)
+}
+
+// Call dispatch().await immediately before handing off the operation.
+// If the reply is lost, await this barrier before changing the page.
+async fn lost_reply(trace: &mut Trace, original: io::Error, capture: Capture) -> io::Error {
+    let cause = Cause { kind: FailureKind::Timeout, code: None };
+    let _diagnostic = trace.fail(
+        Failure::Unconfirmed(cause), capture, Duration::from_secs(1),
+    ).await;
+    original
+}
+```
+
+Before handoff, an unconfirmed failure stays `Unsent`. After `dispatch`,
+a missing response stays `DispatchedUnknown`, including on cancellation.
+Check the external effect independently. Only use `succeed` or
+`Failure::Rejected` after dispatch when the outcome is confirmed.
+Use `FailureKind::Cancelled` to record a cancellation. Keep the original
+application error even if recording fails.
+
+Use `link` before the first step to associate existing session and turn
+diagnostics. Attach a bounded Tokio channel with `set_sink` for live
+updates. The host can feed its own receiver from this channel. Event
+version `talos.automation/v1` correlates account, run, step, attempt and
+parent. Sequence increases on each update. Elapsed time stops at the
+business result. Await `snapshot` to inspect the latest update per
+retained attempt, evictions, receiver drops and storage gaps. Expiry
+prunes the live window and checkpoints changes when persistence is
+enabled. The recorder keeps enough state to finish an active step and
+number a retry even after the previous update expires.
+
+For a plugin call, supply the matching `BeforeToolCall` and
+`OnToolResultObserved` hooks to `observe` in that attempt. Match the
+run and turn in the host. The recorder compares call ID and name in
+memory, then projects only proposal or result status. Neither hook proves
+dispatch or success. A local denial and a lost response can both look
+like error results.
+
+**Before cleanup.** Await `fail` before navigating, retrying or disposing
+of resources. Default `Capture::Disabled` invokes nothing. Pass
+`Capture::Denied` on refusal. For `Capture::Authorized`, provide a
+trusted async `Collector` and exactly one permitted kind. The collector
+receives the failure with a pending marker. Recheck access in the
+collector. Return a match count, HTTP status or opaque UUID for a
+separately authorized, redacted object in this account and run. Skip
+unsafe content with `Missing::Unsafe`. The host controls the object's
+redaction, access, lifetime and disposal. Never encode secrets in
+identifiers or error codes. No message text, tool arguments, payloads,
+images, URLs or paths go into the event. The SDK does not fetch
+references, upload evidence, log it or forward it to a model.
+
+The wait is capped at five seconds. With persistence, each checkpoint
+reserves up to a quarter of the budget. A full receiver, failed capture,
+timeout or storage error never changes the reported business result.
+A timed-out worker cannot publish late evidence. Keep collectors
+cooperative and safe to cancel. A blocking extension may outlive its
+wait and occupy one of eight collection slots. Use a separate process
+for code that requires forced termination. Keep private data out of
+extension logs and panic messages.
+
+**Recovery.** Opt into `Trace::persistent` with a dedicated, existing,
+absolute local directory approved by the host. Use a path without links,
+private OS permissions (0700 on Unix) and trusted local locking and
+rename semantics. A separate account or run has its own checkpoint.
+The SDK pins the directory and refuses another owner of the same run.
+The writer holds a per-run file lock through cleanup. A new owner must
+verify that the locked handle still matches the current name. Clean
+success removes both checkpoint and lock. A checkpoint uses same-directory
+replacement with at most one additional staging copy. If the first write
+was interrupted before commit, recovery discards private staging under
+the matching lock and reports `NotFound`. Never treat staging as evidence.
+
+On restart call `Trace::recover` with the same directory and scope.
+Read the committed attempts and check `RunState::Interrupted`. An
+unfinished capture becomes `Missing::Interrupted`. A missing handoff
+record on an interrupted attempt becomes `Delivery::Unrecorded`. The
+tail may be missing even after a successful step. A change to an
+unfinished attempt gets one new revision without extending its lifetime.
+Live finalization emits `Interruption::Finalized`. Recovery marks a
+projection as `Interruption::Recovered`. Its sequence follows the last
+committed revision and may overlap a live update lost before commit.
+Keep recovered projections distinct when combining records. No operation resumes.
+A failed checkpoint leaves the current run in memory with a storage gap.
+Each normal storage wait has a two-second limit.
+
+Retention defaults to 64 attempts, 64 KiB of JSON including the envelope,
+and one hour since last update. The accepted ranges are 1–1,024 attempts,
+2 KiB–1 MiB and 1 ms–30 days. The current attempt, recent failures and
+their preceding context have priority within these limits. Expiry uses
+the host wall clock. Inspection, updates, finalization and recovery
+apply the limits. Call `finish` to release clean temporary data. A failed
+attempt can survive a successful retry. Revisit inactive runs under
+host policy to prune expired checkpoints. There is no background cleaner.
+See [ADR-179](../decisions/179-automation-traces.md) for the trust boundary.
+
 ### Local Bundle discovery
 
 The unreleased `bundle-discovery` feature is off by default. Enable it on the single

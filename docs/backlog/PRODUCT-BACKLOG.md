@@ -24,7 +24,7 @@
 
 [OHOS-001](active/OHOS-001-build-support.md) / [#1514](https://github.com/wjhuang88/talos/issues/1514) is in Intake and unclaimed for OHOS build support. [Required reads](active/OHOS-001-build-support.md#required-reads).
 
-[OBS-003](active/OBS-003-automation-traces.md) / [I449](../iterations/I449-automation-traces.md) / [#1632](https://github.com/wjhuang88/talos/issues/1632) · In Progress / Claimed. Verify offline step tracing, authorized failure capture and isolated restart in the public Rust SDK. [Required reads](active/OBS-003-automation-traces.md#required-reads).
+[OBS-003](active/OBS-003-automation-traces.md) / [I449](../iterations/I449-automation-traces.md) / [#1632](https://github.com/wjhuang88/talos/issues/1632) · Review / Claimed. The standalone Rust consumer passed retry, lost-response and restart checks. Verify CI, review and mainline delivery. [Required reads](active/OBS-003-automation-traces.md#required-reads).
 
 [TOOL-036](active/TOOL-036-command-output-retention.md) / [#1614](https://github.com/wjhuang88/talos/issues/1614) · Complete / Closed through [#1621](https://github.com/wjhuang88/talos/pull/1621) at [`1c99a66f5`](https://github.com/wjhuang88/talos/commit/1c99a66f57842a1473b78497a0f3524dd15e3cd0). [I444](../iterations/I444-command-output-retention.md) verified that built-in tools and SDK wrappers can finish reading a captured report without replay. [Required reads](active/TOOL-036-command-output-retention.md#required-reads).
 

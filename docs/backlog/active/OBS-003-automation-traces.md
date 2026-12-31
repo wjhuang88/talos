@@ -1,6 +1,6 @@
 # OBS-003 Trace automation steps and preserve failure evidence
 
-Status: In Progress / Claimed
+Status: Review / Claimed
 
 Type: Product and API Story
 
@@ -102,8 +102,8 @@ MCP-004, TOOL-036, OBS-002 and existing hook dispatch unchanged.
 | Source Issue | #1632 |
 | Governance Claim PR | #1647 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Sole maintainer delegated unattended completion. Require independent review, CI and a separate decision for #1647. |
-| Implementation PR | Not started |
+| Authorization Evidence | Sole maintainer delegated unattended delivery. [Claim #1647](https://github.com/wjhuang88/talos/pull/1647) is effective. Require independent reviews, CI and a separate decision for #1649. |
+| Implementation PR | #1649 |
 | Last Updated | 2026-12-31 |
 | Handoff / Release Condition | Verify all three external acceptance cases on main, review data boundaries and record the delivery SHA. |
 
@@ -117,3 +117,19 @@ Read the [request](https://github.com/wjhuang88/talos/issues/1632),
 Compare [MCP recovery](MCP-004-remote-transport-recovery.md) and
 [command output retention](TOOL-036-command-output-retention.md)
 for delivery uncertainty and retention. Both keep their existing scope.
+
+## Implementation candidate
+
+The [SDK guide](../../reference/RUNTIME-SDK-CONTRACT.md#trace-a-script-without-an-agent)
+and [external example](../../../tests/fixtures/runtime-sdk-external/src/automation.rs)
+cover all three scenarios. See [I449](../../iterations/I449-automation-traces.md#local-verification)
+for the commands and checks. The host retains its original error,
+authority, application logic and responsibility for stored objects.
+Only the latest update of each retained attempt is in the snapshot.
+The bounded receiver can observe earlier updates.
+
+Wait for the full integration gate, independent reviews, verified
+mainline results and a separate closeout. The host must revisit inactive
+archives for expiration. Blocking native extensions require separate
+process isolation for forced termination. No browser integration,
+release, automatic export, permission or default changes.
