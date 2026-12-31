@@ -907,7 +907,8 @@ impl Agent {
                 boundary_ack_tx,
             ),
         );
-        let run = tool_recovery::BOUND_BATCH.scope(std::cell::Cell::new(false), run);
+        let run =
+            tool_recovery::STAGE.scope(std::cell::Cell::new(tool_recovery::Stage::Ordinary), run);
         let run = NOTEBOOK_TURN.scope((submission_id, original), run);
         let run = command_output::OUTPUTS
             .scope(command_output::Cache::new(self.command_output_storage), run);
@@ -1819,11 +1820,18 @@ impl Agent {
                 turn_stop_reason.as_ref(),
                 &turn_tool_calls,
                 rejected,
+                &messages[persist_start..],
                 event_tx.as_ref(),
             ) {
                 break (Err(error), TurnStatus::UnexpectedEvent);
             }
             let bound_batch = recovery.pending();
+            if bound_batch && turn_private_replay.is_some() {
+                break (
+                    Err(recovery.rejected(event_tx.as_ref())),
+                    TurnStatus::Denied,
+                );
+            }
             if bound_batch && !correcting {
                 if self.execution_ledger.unconfirmed(hook_ctx.turn_id) {
                     break (
@@ -1975,7 +1983,16 @@ impl Agent {
                             TurnStatus::Denied,
                         );
                     } else {
-                        calls.to_vec()
+                        let mut calls = calls.to_vec();
+                        if recovery.attempts != 0 {
+                            for call in &mut calls {
+                                call.input = permission_pipeline::normalize_permission_input(
+                                    &call.name,
+                                    std::mem::take(&mut call.input),
+                                );
+                            }
+                        }
+                        calls
                     }
                 }
                 Ok(HookOutcome::Skip(_)) if bound_batch => {
@@ -2083,6 +2100,7 @@ impl Agent {
             } else {
                 None
             };
+            let assistant_index = messages.len();
             messages.push(assistant_msg);
 
             let tool_results = if denied_desktop_batch {
@@ -2109,7 +2127,15 @@ impl Agent {
                     }
                 }
                 results
-            } else if !original_calls.is_empty() {
+            } else if bound_batch || !original_calls.is_empty() {
+                // Use the same ordered admission path for direct and UI recovery.
+                // Commit only closed call/result pairs. A cancelled approval
+                // must leave the preceding siblings available after reopen.
+                if bound_batch
+                    && let Message::Assistant { tool_calls, .. } = &mut messages[assistant_index]
+                {
+                    tool_calls.clear();
+                }
                 let user_intent = messages.iter().rev().find_map(|message| match message {
                     Message::User { content } => Some(content.clone()),
                     _ => None,
@@ -2192,6 +2218,26 @@ impl Agent {
                                 pending_continuation_parts.extend(parts);
                             }
                             Err(error) => break 'turn_loop (Err(error), TurnStatus::Denied),
+                        }
+                    }
+                    if bound_batch {
+                        if let Message::Assistant { tool_calls, .. } =
+                            &mut messages[assistant_index]
+                        {
+                            tool_calls.push(call.clone());
+                        }
+                        if let Some(snapshot_tx) = &snapshot_tx {
+                            let _ = snapshot_tx.send(self.persistence_snapshot(
+                                &messages[persist_start..],
+                                &private_tokens,
+                                Some(&private_replays),
+                            ));
+                        }
+                        if self.execution_ledger.unconfirmed(hook_ctx.turn_id) {
+                            break 'turn_loop (
+                                Err(recovery.verify(event_tx.as_ref())),
+                                TurnStatus::UnexpectedEvent,
+                            );
                         }
                     }
                 }
@@ -2350,12 +2396,6 @@ impl Agent {
                 ));
             }
             if correcting {
-                if self.execution_ledger.unconfirmed(hook_ctx.turn_id) {
-                    break (
-                        Err(recovery.verify(event_tx.as_ref())),
-                        TurnStatus::UnexpectedEvent,
-                    );
-                }
                 recovery.accepted();
             }
             if let Some(boundary_tx) = &boundary_tx {
@@ -2570,6 +2610,7 @@ impl Agent {
             }
         };
 
+        recovery.report_unattempted(event_tx.as_ref());
         drop(desktop);
         let (result, final_status) = if let Some(error) = computer_error() {
             (Err(error), TurnStatus::Denied)

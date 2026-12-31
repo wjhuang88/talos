@@ -537,16 +537,8 @@ pub(crate) async fn parse_sse_stream_with_integrity(
                 let starts = match pending.push_frame(tool_calls) {
                     Ok(starts) => starts,
                     Err(message) => {
-                        // Keep the legacy identity-error sequence unchanged.
-                        if matches!(tx, InvocationSender::Original { .. }) {
-                            pending
-                                .report(
-                                    &tx,
-                                    ToolStreamFailure::Unknown,
-                                    choice.finish_reason.as_deref().map(classify_finish),
-                                )
-                                .await;
-                        }
+                        // Identity conflicts do not establish an argument route.
+                        // Preserve the original fail-closed event sequence.
                         let _ = tx
                             .send(AgentEvent::Error {
                                 message: message.into(),

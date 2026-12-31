@@ -118,6 +118,13 @@ impl ExecutionLedger {
         if let Some(previous) = records.get(&key) {
             return Err(previous.replay_error(&operation));
         }
+        if crate::tool_recovery::stage() == crate::tool_recovery::Stage::AfterCorrection
+            && records.iter().any(|(prior, record)| {
+                prior.turn == key.turn && record.protected && record.operation == operation
+            })
+        {
+            return Err(ReservationError::AlreadyReserved);
+        }
         records.insert(
             key,
             Record {

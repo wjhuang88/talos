@@ -18,9 +18,22 @@ use crate::{
 
 type Events<'a> = Option<&'a UnboundedSender<AgentEvent>>;
 
-// Apply to both UI and direct batch execution, including joined read futures.
+// Includes joined read futures. A new turn always starts in Ordinary.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Stage {
+    Ordinary,
+    Bound,
+    AfterCorrection,
+}
+
 tokio::task_local! {
-    pub(super) static BOUND_BATCH: std::cell::Cell<bool>;
+    pub(super) static STAGE: std::cell::Cell<Stage>;
+}
+
+pub(super) fn stage() -> Stage {
+    STAGE
+        .try_with(std::cell::Cell::get)
+        .unwrap_or(Stage::Ordinary)
 }
 
 pub(super) struct Rejection {
@@ -30,12 +43,13 @@ pub(super) struct Rejection {
 }
 
 // Keep the temporary correction small independently of context admission.
-const MAX_CORRECTIONS_PER_REQUEST: usize = 16;
+const MAX_RECOVERY_BATCH: usize = 16;
 
 pub(super) struct Recovery<'a> {
     pending: Vec<Rejection>,
     pub attempts: u8,
     accepted: bool,
+    reported: std::cell::Cell<bool>,
     ledger: &'a crate::execution_ledger::ExecutionLedger,
     turn: talos_plugin::TurnId,
 }
@@ -62,8 +76,17 @@ impl<'a> Recovery<'a> {
             pending: vec![],
             attempts: 0,
             accepted: false,
+            reported: std::cell::Cell::new(false),
             ledger,
             turn,
+        }
+    }
+
+    /// A correction request rejected by context admission or a hook can exit
+    /// the loop before a request or outcome diagnostic has been published.
+    pub fn report_unattempted(&self, events: Events<'_>) {
+        if self.pending() && self.attempts == 0 && !self.reported.get() {
+            emit(&self.pending, Action::Stop, 0, events);
         }
     }
 
@@ -72,6 +95,7 @@ impl<'a> Recovery<'a> {
     }
 
     fn stop(&self, events: Events<'_>, action: Action, message: &'static str) -> AgentError {
+        self.reported.set(true);
         emit(&self.pending, action, self.attempts, events);
         AgentError::UnexpectedEvent(message.into())
     }
@@ -84,8 +108,14 @@ impl<'a> Recovery<'a> {
         finish: Option<&StopReason>,
         calls: &[PendingToolCall],
         rejected: Vec<Rejection>,
+        history: &[Message],
         events: Events<'_>,
     ) -> AgentResult<()> {
+        // Permission and schema refusals have durable identities too, even
+        // though they never crossed the execution ledger's reservation gate.
+        let seen = |id: &str| {
+            history.iter().any(|m| matches!(m, Message::Assistant { tool_calls, .. } if tool_calls.iter().any(|c|c.id == id)))
+        };
         if !rejected.is_empty() {
             if self.attempts != 0 {
                 emit(&rejected, Action::Exhausted, self.attempts, events);
@@ -97,7 +127,12 @@ impl<'a> Recovery<'a> {
             let mut indices = std::collections::HashSet::new();
             if plan.tool_protocol != ToolProtocol::Native
                 || !matches!(finish, Some(StopReason::ToolUse))
-                || self.pending.len() > MAX_CORRECTIONS_PER_REQUEST
+                || self.pending.len() + calls.len() > MAX_RECOVERY_BATCH
+                // A desktop task must see the original batch membership.
+                // Never turn a mixed response into an eligible single call.
+                || (self.pending.len() + calls.len() > 1
+                    && (self.pending.iter().any(|r| r.name == "computer")
+                        || calls.iter().any(|c| c.call.name == "computer")))
                 || self.pending.iter().any(|r| {
                     let d = r.diagnostic;
                     d.failure != ToolStreamFailure::InvalidJson
@@ -107,11 +142,13 @@ impl<'a> Recovery<'a> {
                         || d.index.is_none_or(|i| !indices.insert(i))
                         || r.id.trim().is_empty()
                         || !ids.insert(&r.id)
+                        || seen(&r.id)
                         || self.ledger.overlaps(self.turn, &r.id, None, false)
                         || !plan.tool_definitions.iter().any(|tool| tool.name == r.name)
                 })
                 || calls.iter().any(|c| {
                     c.call.id.trim().is_empty()
+                        || seen(&c.call.id)
                         || !ids.insert(&c.call.id)
                         || !plan.tool_definitions.iter().any(|t| t.name == c.call.name)
                 })
@@ -129,6 +166,7 @@ impl<'a> Recovery<'a> {
                     .any(|(candidate, expected)| {
                         candidate.call.name != expected.name
                             || candidate.call.id.trim().is_empty()
+                            || seen(&candidate.call.id)
                             || !ids.insert(&candidate.call.id)
                             || self.pending.iter().any(|r| r.id == candidate.call.id)
                     })
@@ -136,7 +174,15 @@ impl<'a> Recovery<'a> {
                 return Err(self.rejected(events));
             }
         }
-        BOUND_BATCH.with(|bound| bound.set(self.pending()));
+        STAGE.with(|stage| {
+            stage.set(if self.pending() {
+                Stage::Bound
+            } else if self.accepted {
+                Stage::AfterCorrection
+            } else {
+                Stage::Ordinary
+            })
+        });
         Ok(())
     }
 
@@ -200,6 +246,7 @@ impl<'a> Recovery<'a> {
 
     pub fn verify(&self, events: Events<'_>) -> AgentError {
         if self.attempts == 0 {
+            self.reported.set(true);
             emit(&self.pending, Action::Stop, 0, events);
         }
         // The uncertain effect is a different call, possibly from an earlier

@@ -24,8 +24,11 @@ authorize execution. Cancellation remains available through the session.
 
 ## Cost and uncertainty
 
-Limit a correction to 16 rejected calls to bound the temporary feedback
-and per-call comparisons. This local policy leaves the ordinary turn
+Limit the affected batch to 16 calls to bound temporary feedback,
+comparisons and the number of cancellation snapshots. Serialize
+dispatch within these batches. Record each completed pair before the
+next approval. Keep mixed Computer responses ineligible even if only
+one valid call survives. Do not split private signed continuations. This local policy leaves the ordinary turn
 count unchanged. Apply normal context admission after adding the report.
 Require fresh IDs and preserve the order of the rejected indices.
 Reject hook redirection or skipping during the bound batch.

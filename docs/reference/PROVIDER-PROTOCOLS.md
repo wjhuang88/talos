@@ -76,9 +76,10 @@ stop the response before tool dispatch.
 Talos emits completed native calls in index order. Both `finish_reason=tool_calls` and a lone
 `[DONE]` finish a tool response with `ToolUse`. Receiving both signals emits each call just once.
 
-With native tools, an agent can request one correction per turn for up to 16 named calls
-whose argument strings fail JSON parsing at either of these boundaries. This adds a model
-request and consumes context and provider quota. Valid siblings go through normal admission
+With native tools, an agent can request one correction per turn for named calls whose
+argument strings fail JSON parsing at either boundary. The whole affected batch must
+contain at most 16 calls. Mixed Computer batches stop before any operation. A correction
+adds a model request and consumes context and provider quota. Valid siblings go through normal admission
 and keep their results in the conversation. The extra request includes only the failed tools'
 definitions and a temporary report with the registered names, indices and parser positions.
 Return exactly those calls in the given order with complete arguments and fresh IDs. A name

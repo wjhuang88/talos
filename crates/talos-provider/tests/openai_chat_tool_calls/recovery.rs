@@ -562,3 +562,102 @@ async fn another_malformed_call_after_success_cannot_reset_the_budget() {
         |m| matches!(m, Message::Tool{result} if result.tool_use_id=="b" && !result.is_error)
     ));
 }
+
+#[tokio::test]
+async fn stop_at_uncertainty_before_the_next_sibling_and_reopen_only_closed_pairs() {
+    let lost = native(0, "sent", "alpha", r#"{"lose_reply":true}"#);
+    let later = native(1, "later", "beta", "{}");
+    for script in [
+        vec![response(&[
+            lost.clone(),
+            later.clone(),
+            native(2, "bad", "alpha", "{"),
+        ])],
+        vec![
+            response(&[
+                native(0, "bad-a", "alpha", "{"),
+                native(1, "bad-b", "beta", "{"),
+            ]),
+            response(&[lost, later]),
+        ],
+    ] {
+        let count = script.len();
+        let r = run(script).await;
+        assert!(matches!(r.status, TurnCompletionStatus::Error { .. }));
+        assert_eq!(r.requests.len(), count);
+        assert_eq!(r.effects, [1, 0]);
+        assert_eq!(r.approvals, 1);
+        assert_eq!(
+            diagnostics(&r).last().expect("verify")["action"],
+            "verify_outcome"
+        );
+        assert!(r.messages.iter().any(
+            |m| matches!(m, Message::Tool {result} if result.is_error && result.tool_use_id=="sent")
+        ));
+        assert!(!format!("{:?}", r.messages).contains("later"));
+    }
+}
+
+#[tokio::test]
+async fn interrupt_while_approving_second_sibling_preserves_the_first_receipt() {
+    let first = native(0, "written", "alpha", "{}");
+    let second = native(1, "waiting", "beta", "{}");
+    for script in [
+        vec![response(&[
+            first.clone(),
+            second.clone(),
+            native(2, "bad", "alpha", "{"),
+        ])],
+        vec![
+            response(&[
+                native(0, "bad-a", "alpha", "{"),
+                native(1, "bad-b", "beta", "{"),
+            ]),
+            response(&[first, second]),
+        ],
+    ] {
+        let count = script.len();
+        let r = run_with(script, Decision::Cancel).await;
+        assert!(
+            matches!(r.status, TurnCompletionStatus::Cancelled),
+            "{:?}",
+            r.status
+        );
+        assert_eq!(r.requests.len(), count);
+        assert_eq!(r.effects, [1, 0]);
+        assert_eq!(r.approvals, 2);
+        assert!(r.messages.iter().any(|m|matches!(m,Message::Assistant{tool_calls,..} if tool_calls.len()==1 && tool_calls[0].id=="written")));
+        assert!(r.messages.iter().any(|m|matches!(m, Message::Tool {result} if result.tool_use_id=="written" && !result.is_error)));
+        assert!(!format!("{:?}", r.messages).contains("waiting"));
+    }
+}
+
+#[tokio::test]
+async fn validation_and_approval_refusals_also_occupy_call_ids() {
+    for (args, decision) in [("[]", Decision::Approve), ("{}", Decision::Deny)] {
+        let r = run_with(
+            vec![
+                response(&[native(0, "refused", "beta", args)]),
+                bad(),
+                response(&[native(0, "refused", "beta", r#"{"x":1}"#)]),
+            ],
+            decision,
+        )
+        .await;
+        assert!(matches!(r.status, TurnCompletionStatus::Error { .. }));
+        assert_eq!(r.effects, [0, 0]);
+        assert_eq!(r.requests.len(), 3);
+        assert_eq!(r.approvals, usize::from(decision == Decision::Deny));
+        assert_eq!(
+            diagnostics(&r).last().expect("stop")["action"],
+            "rejected_correction"
+        );
+        assert_eq!(
+            r.messages
+                .iter()
+                .filter(|m| matches!(m,Message::Tool{result} if result.tool_use_id=="refused"))
+                .count(),
+            1
+        );
+    }
+}

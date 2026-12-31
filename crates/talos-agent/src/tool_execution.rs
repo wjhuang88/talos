@@ -445,7 +445,6 @@ impl Agent {
             .await
         {
             // Task acceptance and refusal must reach the model unchanged.
-            // Legacy tools retain their existing hook behavior.
             Ok(_) if preserve_receipt => observation,
             Ok(HookOutcome::Continue(HookEvent::OnToolResultObserved { observation }))
             | Ok(HookOutcome::Skip(HookEvent::OnToolResultObserved { observation })) => {
@@ -454,6 +453,14 @@ impl Agent {
             Ok(_) => observation,
             Err(error) => return Err(error),
         };
+        if crate::tool_recovery::stage() == crate::tool_recovery::Stage::Bound
+            && (observed.call != projected_call
+                || observed.result.is_error != projected_result.is_error)
+        {
+            return Err(AgentError::HookDenied(
+                "tool correction receipt changed by a hook".into(),
+            ));
+        }
         if command_output::identity_changed(&self.tools, &projected_call, &observed.call) {
             return Err(AgentError::ToolError(
                 "Command output identity changed by a hook.".into(),
@@ -731,9 +738,8 @@ impl Agent {
         read_image_quota: &std::sync::atomic::AtomicUsize,
         private_tokens: &PrivateTokens,
     ) -> AgentResult<(ToolExecutionResult, Vec<ContentPart>)> {
-        let bound = crate::tool_recovery::BOUND_BATCH
-            .try_with(std::cell::Cell::get)
-            .unwrap_or(false);
+        use crate::tool_recovery::{Stage, stage};
+        let bound = stage() == Stage::Bound;
         let original_request = call;
         let original_call = call.clone();
         let mut projected_call = self.project_tool_call(call);
@@ -766,15 +772,7 @@ impl Agent {
             Err(error) => return Err(error),
         };
         let mut call = effective_call.expect("tool call should be present");
-        if &call != original_request
-            && (bound
-                || self.execution_ledger.overlaps(
-                    hook_ctx.turn_id,
-                    &call.id,
-                    Some(&crate::repetition::Key::new(&call, None)),
-                    true,
-                ))
-        {
+        if bound && &call != original_request {
             return Err(AgentError::HookDenied(
                 "tool correction changed by a hook".into(),
             ));
@@ -814,6 +812,18 @@ impl Agent {
             ));
         }
         call.input = crate::permission_pipeline::normalize_permission_input(&call.name, call.input);
+        if stage() == Stage::AfterCorrection
+            && self.execution_ledger.overlaps(
+                hook_ctx.turn_id,
+                &call.id,
+                Some(&crate::repetition::Key::new(&call, None)),
+                true,
+            )
+        {
+            return Err(AgentError::HookDenied(
+                "tool correction would repeat an admitted operation".into(),
+            ));
+        }
         if let Err(e) = registry.validate_input(&call.name, &call.input) {
             return Ok((
                 ToolExecutionResult::error(format!("invalid input for {e}")),
@@ -1757,6 +1767,14 @@ impl Agent {
                 call: observed_call,
                 result: observed_result,
             })) => {
+                if bound
+                    && (observed_call != &projected_call
+                        || observed_result.is_error != projected_result.is_error)
+                {
+                    return Err(AgentError::HookDenied(
+                        "tool correction receipt changed by a hook".into(),
+                    ));
+                }
                 if command_output::identity_changed(registry, &projected_call, observed_call) {
                     return Err(AgentError::ToolError(
                         "Command output result changed by a hook.".into(),
@@ -1848,6 +1866,11 @@ impl Agent {
                     );
                 }
                 command.to_string()
+            }
+            Ok(HookOutcome::Skip(_))
+                if crate::tool_recovery::stage() == crate::tool_recovery::Stage::Bound =>
+            {
+                return ToolExecutionResult::error("sandbox execution skipped by a hook");
             }
             Ok(HookOutcome::Skip(_)) => return ToolExecutionResult::success(String::new()),
             Ok(_) => command,
