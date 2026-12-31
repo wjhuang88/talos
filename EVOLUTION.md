@@ -5,6 +5,16 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2026-12-31 - Separate fixture coverage from required operations
+
+- Trigger: The I450 request specified full parity across desktop routes.
+- Symptom: A proposed selector accepted partial visual capability lists.
+- Root cause: The provider's compatibility vectors describe encodable subsets.
+  They do not define the features required for a new host selection.
+- Fix: Match one ordered full receipt and test the same action sequence on every route.
+- Prevention: Keep partial lists as rejection cases and verify actual effects separately.
+- Promoted to rule/check: `full_routes_require_exact_receipt_and_consume_each_visual_target_once`.
+
 ## 2026-12-31 - Test expiry across clock changes
 
 - Trigger: Reviewing [I449](docs/iterations/I449-automation-traces.md) retention.
@@ -787,6 +797,8 @@ In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the reques
 - Promoted to rule/check: `checkout_existing_local_branch_preserves_onbranch_configuration` covers post-checkout and reference-transaction command refusal.
 
 ## Lesson Index
+
+- [Separate fixture coverage from required operations](#2026-12-31---separate-fixture-coverage-from-required-operations) (I450).
 
 - [Test expiry across clock changes](#2026-12-31---test-expiry-across-clock-changes) (I449).
 - [Isolate Cargo targets for worktree comparisons](#2026-12-31---isolate-cargo-targets-for-worktree-comparisons) (I448).

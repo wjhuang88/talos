@@ -87,6 +87,34 @@ restoring a conversation requires new setup. A model should answer help
 questions without access. If it misunderstands, decline the request.
 Application choices, PID, executable path and approval screens stay local.
 
+### Full visual tasks
+
+In an I450 source build, use an isolated test app, a separate review
+surface and an image-capable model. Enter
+`/computer visual ROUTE SHA256 /absolute/helper.tbnd` with a trusted
+local 0.2.0 build and an independently verified digest. Check the route
+and target before accepting. Setup grants no application access.
+
+| ROUTE | Required package and session |
+|---|---|
+| `windows` | Windows x64 MSVC, active unlocked desktop |
+| `macos` | Native arm64 or x86_64, console access and native permissions |
+| `x11` | Same-CPU static musl on Linux x86_64 or arm64, native local X11 |
+| `wayland` | Same Linux targets, native Sway with private local sockets |
+
+Ask to inspect a specific window visually. Approve the app, then decide
+separately on capture and sending images to the current model. Declining
+either stops that visual request. Each new window inventory needs fresh
+decisions. Review each exact effect privately. Check the result in the
+application. Never repeat an uncertain action. Use `/computer stop` to
+withdraw a task and `/computer disable` to remove setup. Resolve any
+pending change independently before reselecting.
+
+This selector requires all twelve operations. A missing facility or
+partial helper cannot substitute for the selected route. These are host
+requirements. Device qualification and distribution remain with
+[plugin #210](https://github.com/wjhuang88/talos-plugins/issues/210).
+
 ### Semantic actions on Linux and macOS
 
 Use a [source build with I445](../iterations/I445-unix-computer-actions.md)
