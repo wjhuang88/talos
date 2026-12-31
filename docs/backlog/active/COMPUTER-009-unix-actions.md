@@ -1,6 +1,6 @@
 # COMPUTER-009 Use approved controls on Linux and macOS in chat
 
-Status: In Progress
+Status: Review
 
 Source: [#1629](https://github.com/wjhuang88/talos/issues/1629)
 
@@ -70,3 +70,17 @@ See [COMPUTER-007](COMPUTER-007-task-package-target.md),
 Update the [operator guide](../../reference/COMPUTER.md) and
 [SDK contract](../../reference/RUNTIME-SDK-CONTRACT.md).
 Keep remaining host requirements here and test evidence in I445.
+
+## Host implementation
+
+The [I445 verification record](../../iterations/I445-unix-computer-actions.md#host-verification)
+tracks the [host](https://github.com/wjhuang88/talos/commit/198c73e5bf58b84a38e0a9ca7cafdda3906f3d43)
+and [native checks](https://github.com/wjhuang88/talos/commit/7fd3c263151d44c12b5f923504a25dbe3abdfa20).
+The TUI and Rust task API both require explicit action setup and
+separate application and effect approval. The isolated X11 and Wayland
+runs checked both clients under GNU and musl with the initial Linux
+handoff and the [replacement build](https://github.com/wjhuang88/talos-plugins/pull/221).
+A lost receipt required independent reconciliation. Keep this item in
+Review until native host CI, independent reviews and the main branch
+result are verified. Real login and device checks remain with
+[plugin #210](https://github.com/wjhuang88/talos-plugins/issues/210).
