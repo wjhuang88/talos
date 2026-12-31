@@ -1,13 +1,17 @@
 name: CI
 
+# Measurement branch only. No automatic triggers. Prime warms only the branch cache.
 on:
-  pull_request:
-  push:
-    branches:
-      - main
+  workflow_dispatch:
+    inputs:
+      cache:
+        type: choice
+        required: true
+        options: [warm, cold, prime]
+run-name: CI-001 ${{ github.ref_name }} ${{ inputs.cache }}
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ github.run_id }}
   cancel-in-progress: true
 
 permissions:
@@ -151,7 +155,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         if: needs.classify-changes.outputs.full_validation != 'false'
         with:
-          save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          prefix-key: ${{ inputs.cache == 'cold' && 'ci001-empty' || 'v0-rust' }}
+          save-if: ${{ inputs.cache == 'prime' }}
 
       - name: Release preflight
         if: needs.classify-changes.outputs.full_validation != 'false'
@@ -537,7 +542,8 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          prefix-key: ${{ inputs.cache == 'cold' && 'ci001-empty' || 'v0-rust' }}
+          save-if: ${{ inputs.cache == 'prime' }}
 
       - name: Record native Git transport executables
         shell: pwsh
