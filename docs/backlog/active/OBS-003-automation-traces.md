@@ -1,6 +1,6 @@
 # OBS-003 Trace automation steps and preserve failure evidence
 
-Status: In Progress / Claimed
+Status: Review / Claimed
 
 Type: Product and API Story
 
@@ -117,3 +117,19 @@ Read the [request](https://github.com/wjhuang88/talos/issues/1632),
 Compare [MCP recovery](MCP-004-remote-transport-recovery.md) and
 [command output retention](TOOL-036-command-output-retention.md)
 for delivery uncertainty and retention. Both keep their existing scope.
+
+## Implementation candidate
+
+The [SDK guide](../../reference/RUNTIME-SDK-CONTRACT.md#trace-a-script-without-an-agent)
+and [external example](../../../tests/fixtures/runtime-sdk-external/src/automation.rs)
+cover all three scenarios. See [I449](../../iterations/I449-automation-traces.md#local-verification)
+for the commands and checks. The host retains its original error,
+authority, application logic and responsibility for stored objects.
+Only the latest update of each retained attempt is in the snapshot.
+The bounded receiver can observe earlier updates.
+
+Wait for the full integration gate, independent reviews, verified
+mainline results and a separate closeout. The host must revisit inactive
+archives for expiration. Blocking native extensions require separate
+process isolation for forced termination. No browser integration,
+release, automatic export, permission or default changes.
