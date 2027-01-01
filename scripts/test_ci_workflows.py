@@ -194,7 +194,11 @@ class WorkflowTests(unittest.TestCase):
         for name in ("preflight", "windows-workspace"):
             for key in ("CARGO_PROFILE_DEV_DEBUG", "CARGO_PROFILE_TEST_DEBUG", "CARGO_INCREMENTAL"):
                 self.assertIn(f'{key}: "0"', JOBS[name])
-            self.assertIn("save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}", JOBS[name])
+            self.assertIn("  workflow_dispatch:", CI)
+            self.assertNotIn("  push:", CI)
+            self.assertNotIn("  pull_request:", CI)
+            self.assertIn("prefix-key: ${{ inputs.cache == 'cold' && 'ci001-empty' || 'v0-rust' }}", JOBS[name])
+            self.assertIn("save-if: ${{ inputs.cache == 'prime' }}", JOBS[name])
             self.assertNotIn("DEBUG_ASSERTIONS", JOBS[name])
         self.assertNotIn("CARGO_PROFILE_", (ROOT / "scripts/release_preflight.sh").read_text())
         kit = (WORKFLOWS / "plugin-testkit.yml").read_text()

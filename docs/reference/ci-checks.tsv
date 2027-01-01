@@ -1,7 +1,7 @@
 job	contract	owner	seconds	isolation	review	expires	exit	signature
 governance	Validate project governance	@wjhuang88	68	Repository ownership and evidence checks	policy change	permanent	-	b1289a3dca52046b
 governance	Validate collaboration claims	@wjhuang88	6	Independent collaboration records	policy change	permanent	-	e5e69942b638a082
-governance	Check workflow inventory, routing, reports and release fixtures	@wjhuang88	2	Offline workflow and failure fixtures	policy change	permanent	-	01092753c9de72a6
+governance	Check workflow inventory, routing, reports and release fixtures	@wjhuang88	2	Offline workflow and failure fixtures	policy change	permanent	-	cd1bf12cdaadbdcb
 governance	Lint changed Actions workflows	@wjhuang88	0	Static Actions syntax before native runs	policy change	permanent	-	8ad8a76288e88b12
 governance	Setup actions	@wjhuang88	4	Runner checkout and selected build inputs	policy change	permanent	-	9469baf66bf635b4
 classify-changes	Classify from trusted target-branch policy	@wjhuang88	0	Trusted target revision selects the route	route change	permanent	-	b18b9bdf5b0d5eb4
@@ -14,7 +14,7 @@ preflight	Pending-store permission-denial regression	@wjhuang88	1	Require uncapt
 preflight	Real CLI and TUI Auto locale acceptance	@wjhuang88	175	Default CLI in real processes and terminal	profile or feature change	permanent	-	a57d4a0c057a16d1
 preflight	Fetch locked dependencies for offline all-feature audit	@wjhuang88	12	Materialize all optional dependencies offline	profile or feature change	permanent	-	f68309e16f4faf7e
 preflight	Dependency audit parity (offline)	@wjhuang88	264	Compare Unix and PowerShell audit outputs	profile or feature change	permanent	-	62b9dd725924cf1c
-preflight	Setup actions	@wjhuang88	19	Runner checkout and selected build inputs	profile or feature change	permanent	-	7c1e3566e86cb548
+preflight	Setup actions	@wjhuang88	19	Runner checkout and selected build inputs	profile or feature change	permanent	-	fff211b035345dfb
 testkit	Test Kit	@wjhuang88	1178	Five standalone release architectures	target list change	permanent	-	5b8c19eb2bde1d2f
 computer-host	Check isolated feature and install the host	@wjhuang88	1382	Platform helper installation and feature boundary	host ABI change	permanent	-	14ad11ea16601285
 computer-host	Provide a disposable Windows test terminal	@wjhuang88	4	Hosted console required for native process test	host ABI change	permanent	-	bfb820872098123f
@@ -51,7 +51,7 @@ windows-workspace	Validate project governance	@wjhuang88	16	Native PowerShell po
 windows-workspace	Fetch locked dependencies for offline all-feature audit	@wjhuang88	15	Fetch optional dependencies before offline audit	fixture or feature change	permanent	-	beb33b4d98d7155c
 windows-workspace	Native PowerShell dependency audit (offline)	@wjhuang88	4	Real Windows dependency collection	fixture or feature change	permanent	-	ac256264f889ef43
 windows-workspace	Rebuilt CLI mock smoke	@wjhuang88	80	Default Windows CLI process and mock provider	fixture or feature change	permanent	-	239f2dda060add4a
-windows-workspace	Setup actions	@wjhuang88	88	Runner checkout and selected build inputs	fixture or feature change	permanent	-	22ad18089f6ebcc6
+windows-workspace	Setup actions	@wjhuang88	88	Runner checkout and selected build inputs	fixture or feature change	permanent	-	4e51a791028309a0
 windows-desktop	Desktop explicit feature validation	@wjhuang88	615	Windows UI tests need serial test execution	scheduling or UI change	permanent	-	cd7157125f0d9234
 windows-desktop	Setup actions	@wjhuang88	31	Runner checkout and selected build inputs	scheduling or UI change	permanent	-	c32473aea8489cd3
 linux-desktop	Native display and font development dependencies	@wjhuang88	19	Native GUI and sandbox prerequisites	Linux feature change	permanent	-	74fcc8a8780cb9ef
