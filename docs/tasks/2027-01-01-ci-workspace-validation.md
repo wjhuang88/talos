@@ -165,3 +165,25 @@ Cause unknown. Keep it outside the cohorts and retain the original assertion.
 The controlled comparison uses the product tree at `a842a3376` on both
 sides. Reconcile #1652 separately before submitting the implementation.
 Next, verify native measurements, exact-head CI and independent review.
+
+## Integration and cache recovery checkpoint
+
+Integrated main at `79afac936` without changing its product tree. The only
+conflict was adjacent lesson entries in EVOLUTION.md. Kept both. The
+controlled [comparison command](../reference/ci-workspace-validation.md#repeat-the-performance-check)
+at `5cd4487e4` rejects different source trees, omitted jobs, retries,
+incomplete cohorts and changed runner inputs. The CI-only preflight and
+real permission denial passed on Linux. In PowerShell 7.7.1 on Linux the
+actual prebuild, isolated checkpoint and filtered workspace pipeline passed
+with all required names. Native Windows remains a separate gate.
+
+The cache action includes Cargo profile environment variables in its
+[restore key](https://github.com/Swatinem/rust-cache/blob/d1527c8f67ef9af357290475d4af4b0fab8f12e0/src/config.ts#L95-L135).
+A reduced push cannot warm a new key. Add one operator entry point to the
+existing workflow for full validation of the merged tree. No benchmark
+inputs, timer or extra jobs. Keep main-only cache writes and separate
+manual runs from PR evidence and automatic traffic. The fixture executes
+the classifier with an empty dispatch context and verifies the full
+selection. A dispatch cannot prove a PR for either release or push reuse.
+Next, verify the first five full executions after merge, using authorized
+main dispatches where automatic pushes reuse existing PR evidence.

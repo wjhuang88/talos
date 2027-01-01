@@ -51,6 +51,9 @@ class Evidence(unittest.TestCase):
 
     def test_full_release_requires_all_checks_and_exact_source(self):
         self.assertEqual(self.proof(), "proof")
+        with patch.dict(self.run, event="workflow_dispatch"):
+            self.assertIsNone(self.proof())
+            self.assertIsNone(self.proof(BASE))
         for item in self.jobs:
             with patch.dict(item, conclusion="skipped"):
                 self.assertIsNone(self.proof())

@@ -198,12 +198,25 @@ class WorkflowTests(unittest.TestCase):
         for name in ("preflight", "windows-workspace"):
             for key in ("CARGO_PROFILE_DEV_DEBUG", "CARGO_PROFILE_TEST_DEBUG", "CARGO_INCREMENTAL"):
                 self.assertIn(f'{key}: "0"', JOBS[name])
-            self.assertIn("save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}", JOBS[name])
+            self.assertIn("save-if: ${{ github.ref == 'refs/heads/main' && "
+                          "(github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}", JOBS[name])
             self.assertNotIn("DEBUG_ASSERTIONS", JOBS[name])
         self.assertNotIn("CARGO_PROFILE_", (ROOT / "scripts/release_preflight.sh").read_text())
         kit = (WORKFLOWS / "plugin-testkit.yml").read_text()
         self.assertIn("save-if: ${{ github.event_name != 'pull_request' }}", kit)
         self.assertIn("cargo build --release --locked -p talos-plugin-testkit", kit)
+
+    def test_manual_validation_selects_full_checks_without_cancelling_pushes(self):
+        self.assertIn("\n  workflow_dispatch:\n", CI.split("concurrency:", 1)[0])
+        self.assertIn("group: ci-${{ github.event_name }}-${{ github.ref }}", CI)
+        self.assertIn("cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}", CI)
+        classifier = dedent(JOBS["classify-changes"].split("        run: |\n")[1])
+        with TemporaryDirectory() as folder:
+            output = Path(folder) / "classification"
+            subprocess.run([shutil.which("bash") or "bash", "-c", classifier], check=True,
+                           env={"EVENT_NAME": "workflow_dispatch", "GITHUB_OUTPUT": str(output)}, timeout=10)
+            self.assertEqual(output.read_text().splitlines(),
+                             ["full_validation=true", "checkpoint_fixture=full", "reason=manual full validation"])
 
     def test_only_windows_desktop_runs_the_full_suite_serially(self):
         command = "cargo test -p talos-desktop --features desktop-ui --locked"

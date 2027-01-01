@@ -5,10 +5,11 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 permissions:
   contents: read
@@ -84,7 +85,12 @@ jobs:
           PUSH_BEFORE_SHA: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          if [[ "$EVENT_NAME" == push ]]; then
+          if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
+            echo "full_validation=true" >> "$GITHUB_OUTPUT"
+            echo "checkpoint_fixture=full" >> "$GITHUB_OUTPUT"
+            echo "reason=manual full validation" >> "$GITHUB_OUTPUT"
+            exit 0
+          elif [[ "$EVENT_NAME" == push ]]; then
             if proof=$(timeout 120s python3 scripts/verified_pr_ci.py "$GITHUB_SHA" --before "$PUSH_BEFORE_SHA"); then
               echo "full_validation=false" >> "$GITHUB_OUTPUT"
               echo "reason=verified PR CI $proof" >> "$GITHUB_OUTPUT"
@@ -157,7 +163,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         if: needs.classify-changes.outputs.full_validation != 'false'
         with:
-          save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
 
       - name: Release preflight
         if: needs.classify-changes.outputs.full_validation != 'false'
@@ -541,7 +547,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
 
       - name: Record native Git transport executables
         shell: pwsh
