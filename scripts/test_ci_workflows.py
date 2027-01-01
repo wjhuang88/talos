@@ -1,11 +1,13 @@
 """Check the workflow inventory and execute the CI gate with offline inputs."""
 from datetime import date
+import io
 from itertools import product
 import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 from textwrap import dedent
 import unittest
@@ -115,9 +117,8 @@ jobs:
 
 
 class ContractTests(unittest.TestCase):
-    def test_required_cases_belong_to_their_binary(self):
-        expected = native.STORAGE | native.RUNTIME | native.WINDOWS | native.AGENT
-        self.assertEqual([len(names) for names in expected.values()], [7, 3, 10, 15, 10, 4, 4, 1])
+    @staticmethod
+    def transcript(expected):
         lines = []
         for binary, names in expected.items():
             source = "unittests src/lib.rs" if binary.startswith("talos_") else f"tests/{binary}.rs"
@@ -125,7 +126,12 @@ class ContractTests(unittest.TestCase):
             lines.append(f"running {len(names)} tests")
             lines.extend(f"test {name} ... ok" for name in names)
             lines.append(f"test result: ok. {len(names)} passed; 0 failed; 0 ignored; 0 measured; 0 filtered out")
-        transcript = "\n".join(lines)
+        return "\n".join(lines)
+
+    def test_required_cases_belong_to_their_binary(self):
+        expected = native.STORAGE | native.RUNTIME | native.WINDOWS | native.AGENT
+        self.assertEqual([len(names) for names in expected.values()], [7, 3, 10, 15, 10, 4, 4, 1])
+        transcript = self.transcript(expected)
         native.require_passes(transcript, expected)
         native.require_passes(transcript.replace("/", "\\").replace("abcdef)", "abcdef.exe)"), expected)
         for names in expected.values():
@@ -164,11 +170,22 @@ class ContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             native.require_passes("\n".join(lines), expected)
 
-    def test_failed_cargo_cannot_supply_evidence(self):
-        result = subprocess.CompletedProcess(["cargo"], 101, stdout="test expected ... ok")
-        with patch.object(subprocess, "run", return_value=result):
-            with self.assertRaises(subprocess.CalledProcessError):
-                native.verify(("talos-runtime", "--lib"), {"talos_runtime": ("expected",)})
+    def test_windows_cargo_diagnostics_preserve_unicode_and_failure(self):
+        warning = "warning: talos-config: models.toml compressed: 10 → 2 bytes"
+        text = warning + "\n" + self.transcript(native.STORAGE | native.RUNTIME)
+        for code in (0, 101):
+            result = subprocess.CompletedProcess(["cargo"], code, stdout=text)
+            buffer = io.BytesIO()
+            with (io.TextIOWrapper(buffer, encoding="cp1252") as stream,
+                  patch.object(sys, "stdout", stream), patch.object(sys, "argv", ["selector"]),
+                  patch.object(native, "report_tree"), patch.object(subprocess, "run", return_value=result)):
+                if code:
+                    with self.assertRaises(subprocess.CalledProcessError) as error:
+                        native.main()
+                    self.assertEqual(error.exception.returncode, code)
+                else:
+                    native.main()
+                self.assertIn(warning, buffer.getvalue().decode("utf-8"))
 
 
 class WorkflowTests(unittest.TestCase):

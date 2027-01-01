@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 
 TESTS = (
     "tests::i409_reopen_restores_parallel_results_before_fresh_approval",
@@ -188,6 +189,9 @@ def verify(target, expected):
 
 
 def main():
+    # Redirected Python output on Windows can default to cp1252. Cargo
+    # diagnostics include Unicode even when the selected test names do not.
+    sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__)
     sources = parser.add_mutually_exclusive_group()
     sources.add_argument("--windows", type=Path, metavar="WORKSPACE_LOG")

@@ -202,3 +202,28 @@ Keep the earlier [warm-up](https://github.com/wjhuang88/talos/actions/runs/53067
 and [cold trial](https://github.com/wjhuang88/talos/actions/runs/53069727047)
 as separate observations regardless of outcome. Their builds and coverage
 requirements are unchanged.
+
+## Native pilot failures
+
+The earlier [Windows pilot](https://github.com/wjhuang88/talos/actions/runs/53067687158/job/164328489796)
+passed the workspace, checkpoint and eight Pull cases. Printing captured
+Cargo output failed on the Unicode arrow in the model compression warning.
+Redirected Python 3.12 defaulted to CP1252. A fixture with that encoding
+failed before the fix. UTF-8 output now preserves the diagnostic and the
+failure from a nonzero Cargo result. On Linux with
+`PYTHONIOENCODING=cp1252`, the standalone selector and the Windows selector
+using the PowerShell transcript both passed, including the arrow. Keep
+[71095d46d's trial](https://github.com/wjhuang88/talos/actions/runs/53070412790)
+outside W4 too. It started before this encoding fix.
+
+The same pilot's [macOS job](https://github.com/wjhuang88/talos/actions/runs/53067687158/job/164328489749)
+failed `uninstall_cancellation_before_and_after_each_commit_preserves_recoverability`
+at `uninstall_tests.rs:186`. The log lacks the returned variant and step.
+The same test previously reported [Busy](https://github.com/wjhuang88/talos/actions/runs/50100011404/job/154471513941)
+and a [different assertion](https://github.com/wjhuang88/talos/actions/runs/52713935691/job/163143985217)
+at line 189. The test and uninstall sources match the latter revision.
+Ten exact Linux executions and three four-thread runs of all 14 uninstall
+tests passed. Do not infer the cause or weaken the assertion. Use the
+same-SHA macOS job retry for diagnosis only. Keep the separate
+[I404 investigation](../iterations/I404-signed-store-locks.md#evidence-before-activation)
+with its owner. Next, require native confirmation on the corrected revision.

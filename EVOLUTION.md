@@ -5,6 +5,15 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2027-01-01 - Preserve Cargo diagnostics through redirected Windows output
+
+- Trigger: CI-001 pilot [53067687158](https://github.com/wjhuang88/talos/actions/runs/53067687158/job/164328489796).
+- Symptom: The SDK verifier raised UnicodeEncodeError before checking the Cargo status.
+- Root cause: Python decoded UTF-8 diagnostics and tried to print a Unicode arrow through a CP1252 pipe.
+- Fix: Set UTF-8 output on the verifier and test both successful and failed Cargo results.
+- Prevention: Exercise redirected output with a native diagnostic and a restricted encoding.
+- Promoted to rule/check: [Workflow tests](scripts/test_ci_workflows.py).
+
 ## 2027-01-01 - Count executed CI jobs and parent tests once
 
 - Trigger: Comparing CI-001 workspace costs across attempts of run 52982266520.
@@ -807,6 +816,7 @@ In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the reques
 
 ## Lesson Index
 
+- [Preserve Cargo diagnostics through redirected Windows output](#2027-01-01---preserve-cargo-diagnostics-through-redirected-windows-output) (CI-001).
 - [Count executed CI jobs and parent tests once](#2027-01-01---count-executed-ci-jobs-and-parent-tests-once) (CI-001).
 - [Separate fixture coverage from required operations](#2026-12-31---separate-fixture-coverage-from-required-operations) (I450).
 
