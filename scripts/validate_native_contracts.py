@@ -131,23 +131,29 @@ AGENT = {"talos_agent": (CHECKPOINT,)}
 
 def require_passes(output, expected):
     """Require each named libtest success exactly once inside its own Cargo binary."""
-    binary = None
+    binary = pending = None
     passed = Counter()
     seen = Counter()
     totals = {}
     for line in output.splitlines():
         line = line.strip()
-        if line.startswith(("Running ", "Doc-tests ")):
+        if line.startswith("Doc-tests "):
+            binary = pending = None
+        elif line.startswith("Running "):
             match = re.fullmatch(
                 r"Running (?:unittests src/lib\.rs|tests/([\w-]+)\.rs) "
                 r"\(.*/([\w-]+)-[a-f0-9]{16}(?:\.exe)?\)", line.replace("\\", "/"),
             )
-            binary = match[2] if match else None
-            if binary in expected:
-                source = None if binary.startswith("talos_") else binary
+            # A Cargo stderr header can precede the last stdout lines of
+            # the previous suite. Wait for the next libtest banner.
+            pending = match[2] if match else ""
+            if pending in expected:
+                source = None if pending.startswith("talos_") else pending
                 if match[1] != source:
-                    raise ValueError(f"Unexpected test source for {binary}")
-                seen[binary] += 1
+                    raise ValueError(f"Unexpected test source for {pending}")
+                seen[pending] += 1
+        elif pending is not None and re.fullmatch(r"running \d+ tests?", line):
+            binary, pending = pending, None
         elif binary in expected:
             if line.startswith("test result: FAILED"):
                 raise ValueError(f"Failed test suite: {binary}")

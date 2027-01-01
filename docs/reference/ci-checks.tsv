@@ -1,7 +1,7 @@
 job	contract	owner	seconds	isolation	review	expires	exit	signature
 governance	Validate project governance	@wjhuang88	68	Repository ownership and evidence checks	policy change	permanent	-	b1289a3dca52046b
 governance	Validate collaboration claims	@wjhuang88	6	Independent collaboration records	policy change	permanent	-	e5e69942b638a082
-governance	Check workflow inventory, routing, reports and release fixtures	@wjhuang88	2	Offline workflow and failure fixtures	policy change	permanent	-	d47c8eec1681baeb
+governance	Check workflow inventory, routing, reports and release fixtures	@wjhuang88	2	Offline workflow and failure fixtures	policy change	permanent	-	34e32149c3285617
 governance	Lint changed Actions workflows	@wjhuang88	0	Static Actions syntax before native runs	policy change	permanent	-	8ad8a76288e88b12
 governance	Setup actions	@wjhuang88	4	Runner checkout and selected build inputs	policy change	permanent	-	9469baf66bf635b4
 classify-changes	Classify from trusted target-branch policy	@wjhuang88	0	Trusted target revision selects the route	route change	permanent	-	b18b9bdf5b0d5eb4
@@ -9,7 +9,7 @@ classify-changes	Setup actions	@wjhuang88	6	Runner checkout and selected build i
 preflight	Diff whitespace validation	@wjhuang88	0	Check changed lines against the base	profile or feature change	permanent	-	81d29d88e1bae5f0
 preflight	Reduced documentation validation	@wjhuang88	2	Site and installer validation on Ubuntu	profile or feature change	permanent	-	5808d0fb4038c036
 preflight	Release preflight	@wjhuang88	2144	Pinned workspace and external consumers	profile or feature change	permanent	-	0aa5d400b4b2203c
-preflight	Runtime local-storage feature validation	@wjhuang88	363	Exclude unified features and verify SDK names	profile or feature change	permanent	-	640e8a3998dab605
+preflight	Runtime local-storage feature validation	@wjhuang88	363	Exclude unified features and verify SDK names	profile or feature change	permanent	-	ea84a77092f46621
 preflight	Pending-store permission-denial regression	@wjhuang88	1	Require uncaptured filesystem denial	profile or feature change	permanent	-	a5bdae7f5e68e76c
 preflight	Real CLI and TUI Auto locale acceptance	@wjhuang88	175	Default CLI in real processes and terminal	profile or feature change	permanent	-	a57d4a0c057a16d1
 preflight	Fetch locked dependencies for offline all-feature audit	@wjhuang88	12	Materialize all optional dependencies offline	profile or feature change	permanent	-	f68309e16f4faf7e
@@ -42,8 +42,8 @@ windows-workspace	Native model validation lifecycle tests	@wjhuang88	19	Minimal 
 windows-workspace	Structured Git executable and path identity guard tests	@wjhuang88	174	Minimal Git features and executable identity	fixture or feature change	permanent	-	8c2a130d154c5ace
 windows-workspace	Focused PowerShell process, permission, and timeout tests	@wjhuang88	23	Shell-only child environment and process deadlines	fixture or feature change	permanent	-	a32a93719355f9ce
 windows-workspace	Build Windows workspace test binaries	@wjhuang88	481	Compile outside execution timeout	fixture or feature change	permanent	-	53b147e84596b7e0
-windows-workspace	Test workspace	@wjhuang88	1129	Native behavior and isolated full checkpoint	fixture or feature change	permanent	-	7e9960d30581f4cd
-windows-workspace	Native Git coverage and isolated SDK contracts	@wjhuang88	175	Require exact transport names and local-only SDK graph	fixture or feature change	permanent	-	680ea5bb532ed2b5
+windows-workspace	Test workspace	@wjhuang88	1129	Native behavior and isolated full checkpoint	fixture or feature change	permanent	-	ecf37d78decb18b7
+windows-workspace	Native Git coverage and isolated SDK contracts	@wjhuang88	175	Require exact transport names and local-only SDK graph	fixture or feature change	permanent	-	461ffae88af35e98
 windows-workspace	Diagnose concurrent SQLite WAL path spelling	@wjhuang88	3	Concurrent WAL writes may fail independently	fixture or feature change	permanent	-	a9449d956c6b6050
 windows-workspace	Upload SQLite WAL path diagnostic	@wjhuang88	1	Keep both WAL outcomes for diagnosis	fixture or feature change	permanent	-	05e33d8f2609a38e
 windows-workspace	Upload Windows workspace failure logs	@wjhuang88	1	Preserve observed processes on failure	fixture or feature change	permanent	-	1c0518a11b7f6f2e
@@ -57,7 +57,7 @@ windows-desktop	Setup actions	@wjhuang88	31	Runner checkout and selected build i
 linux-desktop	Native display and font development dependencies	@wjhuang88	19	Native GUI and sandbox prerequisites	Linux feature change	permanent	-	74fcc8a8780cb9ef
 linux-desktop	Native Bubblewrap isolation regressions	@wjhuang88	75	Require installed Bubblewrap	Linux feature change	permanent	-	87e2bd6b880a57a0
 linux-desktop	Verify Session exclusion on Linux	@wjhuang88	24	Native Linux lease behavior	Linux feature change	permanent	-	afae0a789f2515fb
-linux-desktop	SDK and storage contracts	@wjhuang88	142	Linux lacks a workspace test transcript	Linux feature change	permanent	-	db89de96e344cd69
+linux-desktop	SDK and storage contracts	@wjhuang88	142	Linux lacks a workspace test transcript	Linux feature change	permanent	-	319807edf537101d
 linux-desktop	Desktop explicit feature validation	@wjhuang88	277	Linux Desktop feature and UI tests	Linux feature change	permanent	-	ecab80b81505111e
 linux-desktop	Setup actions	@wjhuang88	13	Runner checkout and selected build inputs	Linux feature change	permanent	-	5974de84be7ca0ad
 remote-governance-reconciliation	Validate open Issue ownership and synchronization comments	@wjhuang88	61	Live Issue to owner reconciliation	owner policy change	permanent	-	807fb1847a1c1c25
