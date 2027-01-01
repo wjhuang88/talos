@@ -4,14 +4,15 @@ use super::super::tests::fixture;
 use super::*;
 use std::time::{Duration, Instant};
 use talos_core::tool::{
-    PreparedPlanIdentity, ToolNature, ToolPermissionFacet, ToolProvenance, ToolResourceKind,
+    GitCommandReview, PreparedPlanIdentity, ToolNature, ToolPermissionFacet, ToolProvenance,
+    ToolResourceKind,
 };
 use talos_permission::{
     HumanOnceChallenge, InteractionCapability, PermissionContext, PermissionEngine, PermissionMode,
     PermissionRequest, PermissionSessionState,
 };
 
-fn review(plan: &AddPlan, failure: DiscoveryFailure) -> Option<String> {
+fn review(plan: &AddPlan, failure: DiscoveryFailure) -> Option<GitCommandReview> {
     let DiscoveryFailure::Unsupported(query) = failure else {
         return None;
     };
@@ -28,18 +29,7 @@ fn review(plan: &AddPlan, failure: DiscoveryFailure) -> Option<String> {
     if cmd.get_program() != plan.program || cmd.get_current_dir()? != plan.repository.workdir {
         return None;
     }
-    // Rust-style ASCII escaping keeps control characters, bidi and argument
-    // separators unambiguous. Refuse values that would require lossy display.
-    let quote = |s: &std::ffi::OsStr| Some(format!("\"{}\"", s.to_str()?.escape_default()));
-    let argv = cmd.get_args().map(quote).collect::<Option<Vec<_>>>()?;
-    let text = format!(
-        "Unsupported Git discovery: {}\nExecutable: {}\nCwd: {}\nArguments: [{}]\nConfigured helpers may modify files, access networks and start other programs. Effects are not confined. No rollback guarantee.\nApprove once / Deny",
-        query.variable(),
-        quote(cmd.get_program())?,
-        quote(cmd.get_current_dir()?.as_os_str())?,
-        argv.join(", ")
-    );
-    Some(text)
+    GitCommandReview::from_command(query.variable(), cmd, &plan.input)
 }
 
 #[test]
@@ -69,7 +59,8 @@ fn i363_frozen_command_review_to_single_response_without_dispatch() {
             )
         };
         assert!(review(&plan, classify(1)).is_none());
-        let text = review(&plan, classify(129)).expect("review");
+        let display = review(&plan, classify(129)).expect("review");
+        let text = display.prompt_text();
         assert!(text.is_ascii() && !text.contains('\u{1b}'));
         assert_eq!(text.lines().count(), 6);
         let expected = if checkout {
@@ -109,12 +100,14 @@ fn i363_frozen_command_review_to_single_response_without_dispatch() {
             (true, false, false),
             (true, false, true),
         ] {
-            let identity = PreparedPlanIdentity::new_human_once();
+            let display = review(&plan, classify(129)).expect("fresh review");
+            assert!(request.matches_git_review(&display));
+            let identity = display.identity();
             let challenge = HumanOnceChallenge::begin(
                 &state,
                 &request,
                 &ctx,
-                &identity,
+                identity,
                 Instant::now() + Duration::from_secs(30),
             )
             .expect("challenge");
@@ -133,7 +126,7 @@ fn i363_frozen_command_review_to_single_response_without_dispatch() {
                 &state,
                 &request,
                 &ctx,
-                if same_plan { &identity } else { &other },
+                if same_plan { identity } else { &other },
             );
             assert_eq!(result.is_ok(), same_plan && !stale_policy);
             // Matching an answer cannot establish that the writer still matches.
