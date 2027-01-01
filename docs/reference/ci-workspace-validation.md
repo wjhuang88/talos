@@ -214,9 +214,10 @@ The shared assertion does not establish a common cause.
 
 ## Controlled comparison
 
-Use [baseline e10fbc3d8](https://github.com/wjhuang88/talos/commit/e10fbc3d8aa557012b87fb587899c561fb256397)
-and [candidate 031dd13c1](https://github.com/wjhuang88/talos/commit/031dd13c14d410561247874f5b857f8d6b74bc00).
-Both use the product at the claim merge. Compare the same twelve jobs as
+Use [baseline e10fbc3d8](https://github.com/wjhuang88/talos/commit/e10fbc3d8aa557012b87fb587899c561fb256397),
+[first candidate 031dd13c1](https://github.com/wjhuang88/talos/commit/031dd13c14d410561247874f5b857f8d6b74bc00)
+and [linker trial 0111f36ac](https://github.com/wjhuang88/talos/commit/0111f36acdbfde11f24ed208959c8a75d1693cf1).
+All use the product at the claim merge. Compare the same twelve jobs as
 a full main push, including the two prerequisites and aggregate gates.
 The Computer and Kit matrices are PR-only. Check them separately on the
 implementation PR. The later integration of #1652 changes product inputs.
@@ -231,10 +232,12 @@ Use only mainline CI to establish required PR and release evidence.
 
 For reproduction at those revisions, review the [baseline wrapper](https://github.com/wjhuang88/talos/compare/a842a3376c46c390393460bb485178dd6d9bf018...e10fbc3d8aa557012b87fb587899c561fb256397)
 and the [candidate wrapper](https://github.com/wjhuang88/talos/commit/2e0423758f5685978a3aa8a85ec458b1d268100c)
-first. On authorized runners the input for each individual sample is
-`gh workflow run ci.yml --ref test/ci001-baseline -f cache=cold` or the
-equivalent for `test/ci001-candidate` and `warm`. Verify the actual cache
-classification in the resulting log. Do not infer a hit from the input.
+first. On authorized runners pin a measurement branch to the desired SHA.
+The candidate branch advanced between trials. Use
+`gh workflow run ci.yml --ref <measurement-branch> -f cache=cold` for
+each cold sample. Use `prime` to populate the branch cache and `warm`
+for a requested hit. Verify the run SHA and actual cache classification
+in the resulting log. Do not infer a hit from the input.
 Both wrappers predate the production dispatch path's explicit actionlint
 run without a comparison base. They use the same diff-only condition.
 The later retry reporting change affects analysis only.
@@ -293,10 +296,14 @@ the older macOS logs, match ordered headers to parent summaries with zero
 filtered tests. Stderr can precede the previous stdout summary. On Windows,
 begin each suite at its libtest banner after the Cargo header. The CLI
 mock response can run directly into a test line. Split the known
-ending `without making real API calls.test ` at `test `. A CLI session
-listing also split one config test name from its trailing `ok` on
-[164344805431](https://github.com/wjhuang88/talos/actions/runs/53072749935/job/164344805431).
-Check adjacent output and the parent result for this comparison only.
+ending `without making real API calls.test ` at `test `. CLI listings
+split a config test name from its trailing `ok` in
+[164344805431](https://github.com/wjhuang88/talos/actions/runs/53072749935/job/164344805431),
+[164516831373](https://github.com/wjhuang88/talos/actions/runs/53127359460/job/164516831373)
+and [164521979343](https://github.com/wjhuang88/talos/actions/runs/53129077303/job/164521979343).
+For this comparison only, join the two lines when adjacent or separated
+solely by the one or two workspace listings and optional dry-run footer.
+Check the parent result and reject any intervening test output.
 Keep the contract verifier strict. Count parent passes separately
 because child processes also print names.
 
@@ -536,3 +543,96 @@ Record independent first attempts here. The following runs are excluded.
 - [53122806233](https://github.com/wjhuang88/talos/actions/runs/53122806233/job/164502514658)
   hit the same macOS `swift: PlainText` assertion at `language_identity.rs:196`
   as the baseline prime.
+- [53129403950](https://github.com/wjhuang88/talos/actions/runs/53129403950/job/164522985247)
+  failed the macOS CLI Rust highlight assertion at
+  [integration.rs:763](https://github.com/wjhuang88/talos/blob/a842a3376c46c390393460bb485178dd6d9bf018/crates/talos-cli/src/language_routing/integration.rs#L760-L766).
+  The log omits the returned variant and elapsed highlight time. Ten
+  isolated Linux runs and three four-thread runs of the nine language
+  routing cases passed. On the unmodified Linux baseline workspace
+  binary, run `language_routing::integration::same_session_rebuild_uses_only_the_published_selection`
+  with `--exact --nocapture` under GDB. Pass SIGILL to the process and
+  stop once at `<arborium::highlighter::Highlighter>::highlight_spans`.
+  Immediate continuation passed. Holding the process for 600 ms before
+  continuing reproduced the same assertion. This exceeds the existing
+  [500 ms budget](https://github.com/wjhuang88/talos/blob/a842a3376c46c390393460bb485178dd6d9bf018/crates/talos-text/src/lib.rs#L324-L338).
+  This demonstrates timing sensitivity on the baseline. The cause on
+  the hosted Mac is unconfirmed. A search of 84 failed macOS preflight
+  logs from December 2026 found no earlier failure of this named test.
+  Preserve the test and its deadline.
+- [53132368697](https://github.com/wjhuang88/talos/actions/runs/53132368697/job/164532401669)
+  failed the Windows CLI archive restart test during append at
+  [history_restore.rs:783](https://github.com/wjhuang88/talos/blob/a842a3376c46c390393460bb485178dd6d9bf018/crates/talos-cli/src/history_restore.rs#L778-L785)
+  with `session identity custody unavailable`. The WAL probe and both
+  uploads passed. The CLI smoke stayed skipped and the Windows gate failed.
+  Ten isolated Linux baseline runs and three runs of the 14 history
+  restore cases with four threads passed. In the same binary under GDB,
+  stop on the first `Session::append`, then at the second
+  `identity_custody::check_not_retired` call, inside `append_entry`.
+  Immediate continuation passed. A 1.1 s pause reproduced the same message
+  and line. Delaying the earlier history tip read instead reported
+  `history source must be a regular file`. Expiry of the existing
+  [one second budget](https://github.com/wjhuang88/talos/blob/a842a3376c46c390393460bb485178dd6d9bf018/crates/talos-session/src/identity_custody.rs#L196-L217)
+  is one possible explanation. Lock and database failures can return
+  the same message. No underlying cause was recorded on Windows.
+  Of 52 failed Windows workspace test logs examined from November 27
+  through December 31, 2026, [one earlier job](https://github.com/wjhuang88/talos/actions/runs/52046864537/job/160929187946)
+  reported the same message in a different operation, fork intent.
+  None reported this CLI test failing.
+
+The trial passed 3/5 cold attempts and 3/4 requested hits, excluding
+the prime. All six eligible pairs had the original product inputs, full
+fixture and runner images. The [coverage comparison](#coverage-comparison-method)
+found the same parent totals, no missing or added binary/name pairs and
+all required isolated evidence. Both Windows Agent runs used suffix
+`53817cac2df182f2`. The columns use the [same units](#results-by-run).
+
+| Revision | Cache | Run | macOS | Windows | Runner s |
+|---|---|---|---|---|---|
+| lld | cold | [53123869326](https://github.com/wjhuang88/talos/actions/runs/53123869326) | 3 / 0 / 1655 / 2492 / 1651 | 2 / 0 / 1510 / 2792 / 1243 | 6762 |
+| lld | exact | [53126434440](https://github.com/wjhuang88/talos/actions/runs/53126434440) | 2 / 55 / 402 / 1125 / 140 | 1 / 64 / 493 / 1515 / 82 | 4684 |
+| lld | cold | [53127359460](https://github.com/wjhuang88/talos/actions/runs/53127359460) | 3 / 0 / 1445 / 2281 / 1651 | 2 / 0 / 1209 / 2279 / 1243 | 6328 |
+| lld | exact | [53129077303](https://github.com/wjhuang88/talos/actions/runs/53129077303) | 2 / 38 / 691 / 1467 / 140 | 1 / 62 / 562 / 1680 / 82 | 4885 |
+| lld | cold | [53132615224](https://github.com/wjhuang88/talos/actions/runs/53132615224) | 57 / 0 / 1197 / 1930 / 1651 | 2 / 0 / 1154 / 2257 / 1243 | 5923 |
+| lld | exact | [53135229437](https://github.com/wjhuang88/talos/actions/runs/53135229437) | 3 / 77 / 718 / 1690 / 140 | 2 / 79 / 549 / 1643 / 82 | 4837 |
+
+| Cache | Measurement | Baseline | Windows LLD | Change |
+|---|---|---|---|---|
+| cold | macOS elapsed | 2784 (2610–2972) | 2281 (1930–2492) | -18.07% |
+| cold | macOS Cargo | 1868.92 (1776.68–2067.27) | 1445.37 (1197.23–1654.81) | -22.66% |
+| cold | macOS queue | 69 (14–562) | 3 (3–57) | -95.65% |
+| cold | macOS parent tests | 494.72 (425.73–497.15) | 392.5 (340.48–400.06) | -20.66% |
+| cold | macOS other | 407.52 (407.31–420.27) | 435.29 (392.23–444.39) | +6.81% |
+| cold | Windows elapsed | 3221 (2813–3271) | 2279 (2257–2792) | -29.25% |
+| cold | Windows Cargo | 1908.55 (1622.68–1928.05) | 1209.04 (1153.51–1510.25) | -36.65% |
+| cold | Windows queue | 2 (1–63) | 2 | +0.00% |
+| cold | Windows parent tests | 1168.35 (1070.04–1205.59) | 989.93 (953.6–1146.26) | -15.27% |
+| cold | Windows other | 137.17 (120.07–143.81) | 116.02 (113.27–135.11) | -15.42% |
+| cold | route total runner | 7797 (7353–9322) | 6328 (5923–6762) | -18.84% |
+| exact | macOS elapsed | 1846 (1419–1961) | 1467 (1125–1690) | -20.53% |
+| exact | macOS Cargo | 808.96 (610.69–896.75) | 690.55 (401.58–717.96) | -14.64% |
+| exact | macOS queue | 2 | 2 (2–3) | +0.00% |
+| exact | macOS restore | 67.45 (48.07–101.64) | 55.47 (37.86–77.4) | -17.77% |
+| exact | macOS parent tests | 470.25 (397.95–524.85) | 381.23 (330.26–481.38) | -18.93% |
+| exact | macOS other | 437.76 (362.29–499.34) | 357.36 (337.69–413.26) | -18.37% |
+| exact | Windows elapsed | 1974 (1774–2139) | 1643 (1515–1680) | -16.77% |
+| exact | Windows Cargo | 758.72 (663.74–869.39) | 548.57 (493.45–562.29) | -27.70% |
+| exact | Windows queue | 1 (1–2) | 1 (1–2) | +0.00% |
+| exact | Windows restore | 72.34 (67.6–88.04) | 64.49 (61.88–78.93) | -10.85% |
+| exact | Windows parent tests | 1018.3 (831.12–1029.77) | 901.28 (842.66–944.91) | -11.49% |
+| exact | Windows other | 151.8 (124.64–211.54) | 114.22 (110.92–114.4) | -24.76% |
+| exact | route total runner | 5439 (5193–5616) | 4837 (4684–4885) | -11.07% |
+
+The comparator returned 1. Seven of eight limits passed. Exact macOS Cargo
+missed by 2.934 s. The macOS job was unchanged from the first candidate.
+Even on the same image, it ranged from 401.58 to 717.96 s of Cargo time.
+Keep this outcome separate from the first candidate's 653.74 s median.
+
+Compared with that first candidate, the Windows prebuild fell from 363
+to 273 s of Cargo time on hits and from 421 to 401 s cold. Exact default
+CLI builds fell from 72 to 59 s and isolated SDK from 51 to 43 s.
+Cold Windows elapsed rose 12 s against that candidate. Compile counts
+were unchanged. Tools, Plugin, CLI and Agent parent tests took 236, 93,
+59 and 63 s on hits. The unchanged Linux SDK step took 39.5 s (33–52)
+across the six pairs. Host speed can affect tests and builds together.
+To revert Windows linking, remove the job's `CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER`
+in a reviewed PR with its workflow test and updated inventory.

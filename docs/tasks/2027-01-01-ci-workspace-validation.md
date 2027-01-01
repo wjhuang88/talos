@@ -249,3 +249,34 @@ the experiment. Require a fresh paired comparison against `e10fbc3d8`,
 including three first successes for each cache state. Drop the trial
 if it loses coverage or fails to improve cost. Check native failure
 signatures and follow up on recurring cases before closing.
+
+## W4 Windows linker results and macOS trial
+
+At [0111f36ac](../reference/ci-workspace-validation.md#windows-linker-trial)
+Windows passed both hot targets. The same Windows test executable ran
+the isolated checkpoint and the ordinary cases. Coverage matched in
+all six accepted pairs. Cold and runner costs passed. The macOS commands
+did not change between trials. Its exact Cargo median was 690.55 s, over
+the original 687.616 s ceiling. The comparator returned 1. Retain the
+miss, all three non-priming failures and the baseline reproductions.
+Preserve the Windows configuration for another paired comparison.
+
+The largest macOS exact-hit build was still workspace testing at 312 s
+median. At [0415db6e9](https://github.com/wjhuang88/talos/commit/0415db6e936cf45ca5aa05a1001008cf1fb54e00)
+change only the macOS workspace linker, including its configuration
+record. Retain Apple Clang as the driver. Direct invocation with
+`-C linker=rust-lld` would use the deployment target to represent the
+[SDK version](https://github.com/rust-lang/rust/blob/b940084d7eb6a299eb4bfeb8e34901bc051e7ac4/compiler/rustc_codegen_ssa/src/back/link.rs#L3888-L3932).
+Rust 1.99.0 rejects `-C linker-features=+lld` on stable. Instead,
+[Clang selects the linker and its flavor](https://github.com/llvm/llvm-project/blob/release/21.x/clang/lib/Driver/ToolChain.cpp#L1083-L1107)
+using `--ld-path` and `-fuse-ld=lld`. Select the [bundled ld64.lld](https://github.com/rust-lang/rust/blob/b940084d7eb6a299eb4bfeb8e34901bc051e7ac4/src/bootstrap/src/core/build_steps/dist.rs#L586-L610)
+before cache restore. Require the tool to exist. No new installer,
+default target, test setting, release change or unpinned download.
+
+Linux Clang 23.1.7 with Rust's LLD 23.1.1 linked an empty arm64 Mach-O
+library with `-nostdlib` and rejected a missing linker. A direct Rust
+cross-link could not find Apple's SDK on Linux. Require the macOS SDK,
+actual processes and all prior coverage on the hosted runner. Reuse
+the same baseline, fresh independent first attempts and unchanged limits.
+Stop if the driver loses coverage. Roll back by restoring the affected
+job's linker setting and inventory to the previous reviewed version.
