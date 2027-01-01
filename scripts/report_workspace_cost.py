@@ -12,7 +12,7 @@ from collect_ci_attempts import api
 REPO = "repos/wjhuang88/talos"
 WORKSPACES = {"macOS workspace preflight", "Windows workspace validation"}
 TIMING = re.compile(r"Finished `(\w+)` profile .* target\(s\) in (?:(\d+)m )?([\d.]+)s$")
-BINARY = re.compile(r"Running (?:unittests |tests[\\/]).*[/\\]([\w-]+)-[a-f0-9]{16}(?:\.exe)?\)$")
+BINARY = re.compile(r"Running (?:unittests |tests[\\/]).*[/\\]([\w-]+)-([a-f0-9]{16})(?:\.exe)?\)$")
 SUMMARY = re.compile(r"test result: (?:ok|FAILED)\. .* finished in ([\d.]+)s$")
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -24,7 +24,7 @@ def seconds(start, end):
 
 def parse_log(log):
     """Count finished Cargo intervals and outer libtest reports only."""
-    packages = Counter()
+    packages, compiling = Counter(), Counter()
     builds, suites = [], []
     cache, restored, start = "unknown", None, None
     image, version, host, rust, fixture = (None,) * 5
@@ -53,14 +53,16 @@ def parse_log(log):
             restored = seconds(start, stamp)
         elif match := re.fullmatch(r"Compiling ([\w-]+ v[\w.+-]+)(?: .*)?", text):
             packages[match[1]] += 1
+            compiling[match[1]] += 1
         elif match := TIMING.fullmatch(text):
-            builds.append(dict(profile=match[1], end=stamp,
+            builds.append(dict(profile=match[1], end=stamp, packages=compiling,
                                seconds=60 * int(match[2] or 0) + float(match[3])))
+            compiling = Counter()
             current = pending = None
         elif match := BINARY.fullmatch(text):
             # Cargo writes its next header to stderr before Actions may
             # have drained the previous libtest stdout. Wait for its banner.
-            pending = dict(binary=match[1], start=stamp, seconds=None, summaries=0)
+            pending = dict(binary=match[1], artifact=match[2], start=stamp, seconds=None, summaries=0)
             suites.append(pending)
         elif pending and re.fullmatch(r"running \d+ tests?", text):
             current, pending = pending, None
@@ -77,7 +79,7 @@ def parse_log(log):
                 cargo_s=round(sum(b["seconds"] for b in builds), 2) if builds else None,
                 test_s=(round(sum(t["seconds"] for t in suites if t["seconds"] is not None), 2)
                         if any(t["seconds"] is not None for t in suites) else None),
-                builds=builds, suites=suites)
+                builds=builds, suites=suites, unfinished=compiling)
 
 
 def execution_key(job):
@@ -88,6 +90,8 @@ def execution_key(job):
 def job_report(job, attempt, read_log, reused=False):
     """Retain retries, skipped jobs and gaps, even if no logs survive."""
     row = dict(job=job["id"], name=job["name"], result=job["conclusion"],
+               steps=[{k: step[k] for k in ("name", "conclusion", "started_at", "completed_at")}
+                      for step in job.get("steps", [])],
                queue_s=seconds(job["created_at"], job["started_at"]),
                elapsed_s=seconds(job["started_at"], job["completed_at"]))
     if reused or job["conclusion"] in ("skipped", "cancelled") or job["run_attempt"] != attempt:
@@ -100,7 +104,7 @@ def job_report(job, attempt, read_log, reused=False):
     row.update(parse_log(log))
     if job["conclusion"] != "success" or attempt != 1:
         row["excluded"] = "failure or retry"
-    elif any(row[k] is None for k in ("elapsed_s", "cargo_s", "test_s", "restore_s")):
+    elif row["unfinished"] or any(row[k] is None for k in ("queue_s", "elapsed_s", "cargo_s", "test_s", "restore_s")):
         row["excluded"] = "incomplete timings"
     else:
         residual = round(row["elapsed_s"] - row["cargo_s"] - row["test_s"] - row["restore_s"], 2)
@@ -113,9 +117,12 @@ def job_report(job, attempt, read_log, reused=False):
 
 def read_log(job):
     # The response stays in memory. Only allowlisted metadata is serialized.
-    result = subprocess.run(["gh", "api", "--allow-escape-sequences",
-                             f"{REPO}/actions/jobs/{job}/logs"],
-                            capture_output=True, timeout=120)
+    try:
+        result = subprocess.run(["gh", "api", "--allow-escape-sequences",
+                                 f"{REPO}/actions/jobs/{job}/logs"],
+                                capture_output=True, timeout=120)
+    except subprocess.TimeoutExpired:
+        return None
     if result.returncode == 0:
         return result.stdout.decode("utf-8-sig", errors="replace")
 

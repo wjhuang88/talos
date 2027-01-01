@@ -107,8 +107,14 @@ class WorkspaceCostTests(unittest.TestCase):
             self.assertEqual((r["cache"], r["queue_s"], r["restore_s"]), (cache, 3, 5))
             self.assertEqual((r["compiling"], r["distinct"]), (2, 1))
             self.assertEqual((r["cargo_s"], r["test_s"], r["other_s"]), (62, 4, 49))
+            self.assertEqual(r["builds"][0]["packages"], {"talos-runtime v1.0.0": 2})
+            self.assertEqual(r["suites"][0]["artifact"], "abcdefabcdef1234")
             self.assertEqual(r["suites"][0]["summaries"], 2)
             self.assertNotIn("private path", str(r))
+            incomplete = log + "\n2026-01-01T00:01:18Z Compiling unfinished v1.0.0"
+            self.assertEqual(job_report(self.job, 1, lambda _: incomplete)["excluded"], "incomplete timings")
+            overlap = log.replace("1m 02s", "2m 00s")
+            self.assertEqual(job_report(self.job, 1, lambda _: overlap)["excluded"], "overlapping times")
 
     def test_missing_cancelled_retried_and_reused(self):
         from report_workspace_cost import job_report
