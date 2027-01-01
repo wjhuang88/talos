@@ -324,3 +324,19 @@ The 20-minute Windows test timeout in 53159031174 retained diagnostics.
 The baseline also reports the last slow-test notice on successful jobs.
 Keep both deadlines and require a further successful cold pair on the same
 revision. Continue to report failed and incomplete attempts.
+
+## W4 dual linker result and Windows symbol experiment
+
+The [six pairs](../reference/ci-workspace-validation.md#macos-linker-trial)
+passed coverage and the cold limits. Hot macOS met both targets. Windows
+elapsed fell 3.70% and Cargo 12.54%. Total hot runner time increased
+8.71%. The original comparator rejected the trial. Retain the failure.
+
+For [the next comparison](../reference/ci-workspace-validation.md#windows-pdb-trial)
+measure the remaining Windows link writes in isolation. Only this workspace
+job may suppress unused PDBs. Reducing symbol information can make native
+stack traces less informative. Keep the ordinary SDKs, libtest output,
+process observations, control flow and all uploads. Restore the PDB option
+if it loses required evidence. At `8622747c9` production dispatch already
+allows cache recovery on main. Verify the measurement prime and repeat
+all paired checks at `ae84f56ea` before accepting the settings.

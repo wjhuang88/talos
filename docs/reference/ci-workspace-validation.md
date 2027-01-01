@@ -783,3 +783,87 @@ A count of five available archives at 16:15 UTC included an earlier
 three prior Desktop archives and registry key would total 10,692,207,896
 bytes, leaving about 43 MiB of 10 GiB. This estimate cannot identify an
 eviction reason or predict how long a key will remain available.
+
+At `9a16d2466` three of eight cold and three of five warm first
+attempts succeeded, excluding priming. All six pairs matched the held
+inputs, dependency reports and test identities from the [baseline](#coverage-comparison-method).
+The two Agent executions still used `53817cac2df182f2`. The Linux SDK
+step took 151.5 s (112–182) across those six runs. Columns use the
+[original units](#results-by-run).
+
+| Revision | Cache | Run | macOS | Windows | Runner s |
+|---|---|---|---|---|---|
+| mach | cold | [53142737987](https://github.com/wjhuang88/talos/actions/runs/53142737987) | 3 / 0 / 1456 / 2285 / 1651 | 2 / 0 / 1361 / 2508 / 1243 | 7673 |
+| mach | exact | [53145012489](https://github.com/wjhuang88/talos/actions/runs/53145012489) | 3 / 69 / 650 / 1479 / 140 | 2 / 61 / 539 / 1775 / 82 | 5440 |
+| mach | cold | [53148800600](https://github.com/wjhuang88/talos/actions/runs/53148800600) | 3 / 0 / 1545 / 2345 / 1651 | 1 / 0 / 1525 / 2892 / 1243 | 7486 |
+| mach | exact | [53155017975](https://github.com/wjhuang88/talos/actions/runs/53155017975) | 2 / 79 / 794 / 1815 / 140 | 2 / 54 / 670 / 1901 / 82 | 5913 |
+| mach | exact | [53157395340](https://github.com/wjhuang88/talos/actions/runs/53157395340) | 2 / 35 / 651 / 1428 / 140 | 2 / 74 / 664 / 1945 / 82 | 6373 |
+| mach | cold | [53164570543](https://github.com/wjhuang88/talos/actions/runs/53164570543) | 34 / 0 / 1416 / 2235 / 1651 | 2 / 0 / 1371 / 2503 / 1243 | 7611 |
+
+| Cache | Measurement | Baseline | Both linkers | Change |
+|---|---|---|---|---|
+| cold | macOS elapsed | 2784 (2610–2972) | 2285 (2235–2345) | -17.92% |
+| cold | macOS Cargo | 1868.92 (1776.68–2067.27) | 1455.91 (1416.5–1545.19) | -22.10% |
+| cold | macOS queue | 69 (14–562) | 3 (3–34) | -95.65% |
+| cold | macOS parent tests | 494.73 (425.73–497.15) | 428.24 (421.53–439.97) | -13.44% |
+| cold | macOS other | 407.52 (407.31–420.26) | 389 (371.4–396.85) | -4.54% |
+| cold | Windows elapsed | 3221 (2813–3271) | 2508 (2503–2892) | -22.14% |
+| cold | Windows Cargo | 1908.55 (1622.68–1928.05) | 1370.77 (1361.1–1524.59) | -28.18% |
+| cold | Windows queue | 2 (1–63) | 2 (1–2) | +0.00% |
+| cold | Windows parent tests | 1168.35 (1070.04–1205.59) | 1021.61 (995.55–1223.85) | -12.56% |
+| cold | Windows other | 137.17 (120.07–143.81) | 136.42 (124.96–143.33) | -0.55% |
+| cold | route total runner | 7797 (7353–9322) | 7611 (7486–7673) | -2.39% |
+| exact | macOS elapsed | 1846 (1419–1961) | 1479 (1428–1815) | -19.88% |
+| exact | macOS Cargo | 808.96 (610.69–896.75) | 651.4 (650.31–794.12) | -19.48% |
+| exact | macOS queue | 2 | 2 (2–3) | +0.00% |
+| exact | macOS restore | 67.45 (48.07–101.64) | 68.62 (34.71–78.85) | +1.73% |
+| exact | macOS parent tests | 470.33 (397.95–524.89) | 431.64 (408.41–464.47) | -8.23% |
+| exact | macOS other | 437.72 (362.29–499.26) | 333.48 (328.43–477.56) | -23.81% |
+| exact | Windows elapsed | 1974 (1774–2139) | 1901 (1775–1945) | -3.70% |
+| exact | Windows Cargo | 758.72 (663.74–869.39) | 663.54 (538.87–670.37) | -12.54% |
+| exact | Windows queue | 1 (1–2) | 2 | +100.00% |
+| exact | Windows restore | 72.34 (67.6–88.04) | 61.25 (53.54–73.84) | -15.33% |
+| exact | Windows parent tests | 1018.3 (831.12–1029.77) | 1048.39 (1034.54–1072.59) | +2.95% |
+| exact | Windows other | 151.8 (124.64–211.54) | 135.03 (128.7–140.34) | -11.05% |
+| exact | route total runner | 5439 (5193–5616) | 5913 (5440–6373) | +8.71% |
+
+The comparator returned 1. The exact Windows job and Cargo time missed
+both limits and the hot runner total rose 8.71%. Keep all six pairs.
+The Windows command set was unchanged from `0111f36ac`. Median hot
+prebuild Cargo time rose from 273 to 333 s, with 299 s of ordinary
+Tools execution versus 236 s. Median time from the test step start to
+the ordinary Agent header, excluding the isolated test's own reported
+duration, was 17.24 s versus 19.40 s in the original baseline. This
+includes job setup inside the step, Cargo and the other library launches.
+The isolated call runs 21 library harnesses with the one exact filter.
+Cargo 1.99.0 still requires [an unstable flag](https://doc.rust-lang.org/1.99.0/cargo/reference/unstable.html#feature-unification)
+to unify the workspace when selecting just the Agent package. Retain
+Cargo's normal package environment for this case.
+
+### Windows PDB trial
+
+Keep both linkers. With `CARGO_PROFILE_DEV_DEBUG=0` and
+`CARGO_PROFILE_TEST_DEBUG=0`, [Rust 1.99.0](https://github.com/rust-lang/rust/blob/b940084d7eb6a299eb4bfeb8e34901bc051e7ac4/compiler/rustc_codegen_ssa/src/back/linker.rs#L1075-L1087)
+still requests a PDB for every MSVC executable. It appends
+[user linker arguments](https://github.com/rust-lang/rust/blob/b940084d7eb6a299eb4bfeb8e34901bc051e7ac4/compiler/rustc_codegen_ssa/src/back/link.rs#L3164)
+late enough for [LLD 23](https://github.com/llvm/llvm-project/blob/release/23.x/lld/COFF/Driver.cpp#L1814-L1843)
+to honor `/DEBUG:NONE`. The CI job does not upload or read these
+files. Reproduce with a small locked executable, the pinned compiler,
+`cargo xwin rustc --locked --offline --target x86_64-pc-windows-msvc`
+on Linux and the bundled `rust-lld` via `-C linker`. Compare
+`--print link-args` and `llvm-readobj --coff-debug-directory` in
+separate target directories with and without `-C link-arg=/DEBUG:NONE`.
+On the test fixture both used `/OPT:REF,NOICF` and `/DEBUG`. Adding
+the override removed the 1,179,648-byte PDB and CodeView entry. The
+executable went from 133,632 to 133,120 bytes. No inference about
+native elapsed time follows from this example.
+
+[5dca9259b](https://github.com/wjhuang88/talos/commit/5dca9259bd048dc10deef5a8d32861e206ea4cf7)
+lets the excluded prime warm missing Desktop and registry caches on
+the measurement branch. Cold and warm measurements still cannot save.
+[ae84f56ea](https://github.com/wjhuang88/talos/commit/ae84f56ea6e152e351d0b4dc247de0b00e9d33ec)
+changes only Windows workspace linker arguments. Require fresh cohorts.
+Inspect all Desktop restore results before attributing route savings.
+If richer symbols are needed for investigation, remove the target
+Rust flag in the reproduction environment. Preserve the native observer,
+failure uploads, CLI process and debug assertions.
