@@ -418,3 +418,19 @@ dynamic calls under manual review. Both failing fixtures now pass. All
 and both governance checks passed with the two existing Search warnings.
 The only inventory signature that changed belonged to the governance
 fixture itself. This changes no native invocation or measurement input.
+
+## Integrated profile replay
+
+The [Cargo metadata check](../reference/ci-workspace-validation.md#windows-dependency-profile-trial)
+initially assumed one optimized **target**. Cargo also optimized that
+package's own build script. Checking package IDs and both target names
+confirmed that only the intended package changed. All 777 records were
+fresh on the second invocation of each library build.
+
+On Linux, replay the two Windows PowerShell test commands and selector
+at `502b32c50` with the checkpoint in full mode, changing only the log
+locations. Preparation took 0.31 and 0.34 s with zero compiles, the same
+Agent executable and one successful checkpoint. Only that test was
+removed from the second command. The remaining workspace, all 45 SDK
+contracts and eight Pull checks passed. Windows native CI and the exact
+implementation candidate remain separate gates.

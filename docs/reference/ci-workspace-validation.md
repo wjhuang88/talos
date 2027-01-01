@@ -1037,8 +1037,13 @@ cargo test --locked --workspace --features talos-runtime/shared-composition --li
   --config profile.dev.package.curve25519-dalek.opt-level=2
 ```
 
-The 2,449 feature rows matched. The dependency took 0.6 s and 0.8 s
-respectively in the Cargo timings. A profile switch also rebuilt its
+The 2,449 feature rows matched. The dependency library took 0.6 s and
+0.8 s. Its build script took 0.1 s and 0.2 s respectively. Replace
+`--timings` with `--message-format=json` and compare the 777
+`compiler-artifact` records by package ID, target, kind, features and
+profile. Only `curve25519-dalek@5.1.0`'s library and build script moved
+from optimization level 0 to 2. All debug assertion and overflow check
+settings matched. A profile switch also rebuilt its
 dependents once. The second build took 43.66 s including the wait for
 the first build's target lock. Compare the total costs on fresh native
 cohorts. All 288 Plugin cases passed in 14.44, 145.87, 149.19 and 22.39 s.
