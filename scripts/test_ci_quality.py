@@ -116,6 +116,45 @@ class WorkspaceCostTests(unittest.TestCase):
             overlap = log.replace("1m 02s", "2m 00s")
             self.assertEqual(job_report(self.job, 1, lambda _: overlap)["excluded"], "overlapping times")
 
+    def test_compare_fixed_cohorts_and_hold_inputs_constant(self):
+        from compare_workspace_cost import compare
+        from verified_pr_ci import NATIVE, PREFLIGHT, SHARED
+
+        def sample(run, cache, seconds):
+            jobs = [dict(name=name, result="success", cache=cache, host=name, image="image",
+                         image_version="v1", toolchain="stable", fixture="full", elapsed_s=seconds,
+                         cargo_s=seconds, queue_s=2) for name in (PREFLIGHT, self.job["name"])]
+            return dict(run=run, attempt=1, result="success", event="push", runner_s=seconds * 4,
+                        sha=("a" if run < 10 else "b") * 40, workspaces=jobs,
+                        route=sorted(SHARED | NATIVE | {PREFLIGHT}))
+
+        baseline = [sample(i, "exact" if i < 3 else "cold", 100) for i in range(6)]
+        candidate = [sample(i + 10, "exact" if i < 3 else "cold", 85 if i < 3 else 105)
+                     for i in range(6)]
+        result = compare(baseline, candidate)
+        self.assertTrue(result["within_budget"])
+        windows = self.job["name"]
+        self.assertEqual(result["exact"][windows]["cargo_s"]["change_pct"], -15)
+        candidate[0]["workspaces"][1]["cargo_s"] = 90
+        self.assertTrue(compare(baseline, candidate)["within_budget"])
+        candidate[1]["workspaces"][1]["cargo_s"] = 90
+        self.assertFalse(compare(baseline, candidate)["within_budget"])
+        for invalid in (candidate[:-1], candidate + [candidate[0]],
+                        [dict(r, sha="a" * 40) for r in candidate]):
+            with self.assertRaises(ValueError):
+                compare(baseline, invalid)
+        for change in (dict(attempt=2), dict(result="cancelled"), dict(route=[PREFLIGHT]),
+                       dict(sha="a" * 40), dict(event="pull_request"), dict(runner_s=None),
+                       dict(runner_s=0), dict(runner_s=-1), dict(runner_s=float("nan"))):
+            with self.assertRaises(ValueError):
+                compare(baseline, [{**candidate[0], **change}, *candidate[1:]])
+        for change in (dict(image_version="v2"), dict(cache="fallback"), dict(cache="cold"),
+                       dict(result="skipped"), dict(excluded="missing log"), dict(host=None)):
+            jobs = candidate[0]["workspaces"]
+            invalid = dict(candidate[0], workspaces=[{**jobs[0], **change}, jobs[1]])
+            with self.assertRaises(ValueError):
+                compare(baseline, [invalid, *candidate[1:]])
+
     def test_missing_cancelled_retried_and_reused(self):
         from report_workspace_cost import job_report
         for status in ("skipped", "cancelled"):

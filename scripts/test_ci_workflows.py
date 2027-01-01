@@ -93,6 +93,10 @@ jobs:
             windows = checks.inventory(workflow, root)
             probe.write_text("cargo check --locked")
             self.assertNotEqual(windows, checks.inventory(workflow, root))
+            (scripts / "outer.sh").write_text("scripts/lib/probe.sh \\\n  --offline")
+            continued = checks.inventory(workflow, root)
+            probe.write_text("cargo test --locked")
+            self.assertNotEqual(continued, checks.inventory(workflow, root))
 
     def test_python_helper_path_assigned_before_execution(self):
         with TemporaryDirectory() as directory:
