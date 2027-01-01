@@ -367,3 +367,16 @@ jobs and all three relevant jobs on each of the first five eligible
 All 21 workflow tests, 11 quality tests, remaining suites, actionlint and
 both governance validators passed. Check the next native run and exact
 implementation head separately.
+
+## W4 fourth comparison · 2027-01-02
+
+At `ae84f56ea` the [fourth comparison](../reference/ci-workspace-validation.md#windows-pdb-results)
+preserved the coverage and passed six of eight limits. Hot Windows
+elapsed rose 1.87% and Cargo fell 12.89%. The respective ceilings are
+1,776.60 s and 644.912 s. Keep this outcome, the six failed attempts
+and the separate priming run. Retain `256b208d0`'s checkpoint diagnostics.
+W4 remains open. Before any further native comparison, measure the cost
+of a targeted dependency profile in an independent local target directory.
+Preserve pinned inputs, debug assertions, CLI and SDK isolation, test
+concurrency and all timeouts. Keep experimental settings out of the
+implementation until validated.

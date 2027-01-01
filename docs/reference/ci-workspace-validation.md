@@ -953,3 +953,59 @@ correctly stayed skipped. Retain the existing checkpoint transcript in
 the failed step's artifact alongside any ordinary logs. This changes
 diagnostics only. Successful measurements run the same Cargo commands
 and skip the failure upload.
+
+#### Windows PDB results
+
+Use the [original columns and baseline](#controlled-comparison). Three of
+seven cold runs and three of five exact attempts met the sampling rules.
+All six successful pairs restored all three Desktop caches exactly.
+The Linux SDK step took 35 s (34–53). macOS and Windows retained 6,659
+and 6,449 parent passes, respectively, with the same test name multisets.
+Both Windows Agent calls used `9c5fbeb4328c340b` on every pair.
+
+| Revision | Cache | Run | macOS | Windows | Runner s |
+|---|---|---|---|---|---|
+| pdb | exact | [53181735939](https://github.com/wjhuang88/talos/actions/runs/53181735939) | 3 / 59 / 645 / 1505 / 140 | 2 / 55 / 404 / 1341 / 82 | 4830 |
+| pdb | exact | [53185988998](https://github.com/wjhuang88/talos/actions/runs/53185988998) | 3 / 73 / 648 / 1547 / 140 | 2 / 67 / 697 / 2096 / 82 | 5191 |
+| pdb | cold | [53190989282](https://github.com/wjhuang88/talos/actions/runs/53190989282) | 3 / 0 / 1593 / 2402 / 1651 | 2 / 0 / 1153 / 2323 / 1243 | 6464 |
+| pdb | cold | [53190996115](https://github.com/wjhuang88/talos/actions/runs/53190996115) | 2 / 0 / 1432 / 2233 / 1651 | 2 / 0 / 1456 / 2766 / 1243 | 6796 |
+| pdb | cold | [53196997892](https://github.com/wjhuang88/talos/actions/runs/53196997892) | 2 / 0 / 1707 / 2623 / 1651 | 2 / 0 / 1546 / 2848 / 1243 | 6965 |
+| pdb | exact | [53203251481](https://github.com/wjhuang88/talos/actions/runs/53203251481) | 4 / 40 / 765 / 1642 / 140 | 2 / 56 / 661 / 2011 / 82 | 5509 |
+
+| Cache | Measurement | Baseline | Windows without PDBs | Change |
+|---|---|---|---|---|
+| cold | macOS elapsed | 2784 (2610–2972) | 2402 (2233–2623) | -13.72% |
+| cold | macOS Cargo | 1868.92 (1776.68–2067.27) | 1593.13 (1431.51–1706.64) | -14.76% |
+| cold | macOS queue | 69 (14–562) | 2 (2–3) | -97.10% |
+| cold | macOS parent tests | 494.73 (425.73–497.15) | 403.62 (393.57–423.17) | -18.42% |
+| cold | macOS other | 407.52 (407.31–420.26) | 415.12 (397.79–493.11) | +1.86% |
+| cold | Windows elapsed | 3221 (2813–3271) | 2766 (2323–2848) | -14.13% |
+| cold | Windows Cargo | 1908.55 (1622.68–1928.05) | 1456.14 (1153.35–1545.61) | -23.70% |
+| cold | Windows queue | 2 (1–63) | 2 | +0.00% |
+| cold | Windows parent tests | 1168.35 (1070.04–1205.59) | 1150.31 (1051.65–1166.62) | -1.54% |
+| cold | Windows other | 137.17 (120.07–143.81) | 135.51 (117.77–159.18) | -1.21% |
+| cold | route total runner | 7797 (7353–9322) | 6796 (6464–6965) | -12.84% |
+| exact | macOS elapsed | 1846 (1419–1961) | 1547 (1505–1642) | -16.20% |
+| exact | macOS Cargo | 808.96 (610.69–896.75) | 647.73 (644.52–764.72) | -19.93% |
+| exact | macOS queue | 2 | 3 (3–4) | +50.00% |
+| exact | macOS restore | 67.45 (48.07–101.64) | 58.97 (40.45–73.14) | -12.58% |
+| exact | macOS parent tests | 470.33 (397.95–524.89) | 424.03 (410.68–461.51) | -9.84% |
+| exact | macOS other | 437.72 (362.29–499.26) | 377.48 (375.32–415.45) | -13.76% |
+| exact | Windows elapsed | 1974 (1774–2139) | 2011 (1341–2096) | +1.87% |
+| exact | Windows Cargo | 758.72 (663.74–869.39) | 660.9 (404.4–697.23) | -12.89% |
+| exact | Windows queue | 1 (1–2) | 2 | +100.00% |
+| exact | Windows restore | 72.34 (67.6–88.04) | 55.65 (55.32–67.16) | -23.07% |
+| exact | Windows parent tests | 1018.3 (831.12–1029.77) | 1161.59 (786.14–1192.25) | +14.07% |
+| exact | Windows other | 151.8 (124.64–211.54) | 132.86 (95.14–139.36) | -12.48% |
+| exact | route total runner | 5439 (5193–5616) | 5191 (4830–5509) | -4.56% |
+
+The comparator returned 1. The cold budgets, both hot macOS limits and
+hot total runner budget passed. Windows missed both exact-hit limits.
+The Windows cache shrank from 2,332,173,184 to 2,257,605,701 bytes. The
+three warm jobs took 1,341, 2,096 and 2,011 s, including 404.40, 697.23
+and 660.90 s of Cargo time. These timings cannot isolate a speedup from
+removing PDBs. The Windows prebuild accounted for a median 325 s of Cargo
+time, check and Clippy 97 s, Tools selections 68 s, SDK 56 s, WAL 14 s
+and CLI 75 s. Median ordinary suite times were Tools 336, Plugin 127,
+CLI 81, Agent 78 and Session 51 s. Medians of separate stages need not
+add up to a median job.
