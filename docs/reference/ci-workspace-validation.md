@@ -1010,3 +1010,54 @@ time, check and Clippy 97 s, Tools selections 68 s, SDK 56 s, WAL 14 s
 and CLI 75 s. Median ordinary suite times were Tools 336, Plugin 127,
 CLI 81, Agent 78 and Session 51 s. Medians of separate stages need not
 add up to a median job.
+
+### Windows dependency profile trial
+
+On [53203251481](https://github.com/wjhuang88/talos/actions/runs/53203251481/job/164755871270)
+and [53181735939](https://github.com/wjhuang88/talos/actions/runs/53181735939/job/164687706225)
+the intervals ending in Plugin `signed::tests` passes covered about
+124 of 127 s and 71 of 73 s. These are gaps between concurrent completions.
+Use them to locate a cost, never to assign CPU time to individual tests.
+The comparable Tools intervals were mostly real Git writes and native
+PowerShell launches. Keep those processes and their deadlines intact.
+
+On Linux at the same product revision use Rust 1.99.0, six Cargo workers,
+debug information and incremental compilation off, and a separate target.
+Compare the following library builds and their `cargo tree` reports with
+the same features. Execute the resulting Plugin and Session libraries
+from their package directories on two test threads. Check every listed
+test by name. Use the order optimized, default, default, optimized.
+
+```sh
+cargo test --locked --workspace --features talos-runtime/shared-composition --lib --no-run --timings
+cargo test --locked --workspace --features talos-runtime/shared-composition --lib --no-run --timings \
+  --config profile.dev.package.curve25519-dalek.opt-level=2
+```
+
+The 2,449 feature rows matched. The dependency took 0.6 s and 0.8 s
+respectively in the Cargo timings. A profile switch also rebuilt its
+dependents once. The second build took 43.66 s including the wait for
+the first build's target lock. Compare the total costs on fresh native
+cohorts. All 288 Plugin cases passed in 14.44, 145.87, 149.19 and 22.39 s.
+User CPU seconds were 27.68, 276.63, 276.70 and 28.65. The 453 Session
+cases used the same binary in all four runs and took 10.52, 17.11,
+38.64 and 21.85 s. No Session savings are assumed.
+
+[Cargo 1.99 profiles](https://doc.rust-lang.org/1.99.0/cargo/reference/profiles.html#overrides)
+allow package-specific optimization. The test profile inherits dev.
+[Per-package environment overrides](https://doc.rust-lang.org/1.99.0/cargo/reference/config.html#profilenamepackagename)
+are unsupported. Pass [`--config`](https://doc.rust-lang.org/1.99.0/cargo/reference/config.html#command-line-overrides)
+on the three Windows workspace test invocations and the separate CLI
+smoke build. Both use the same dependency. Include the value in the
+cache key. The minimal Tools and isolated local-storage graphs did not
+select that dependency. Leave the other jobs, workspace profiles, debug
+assertions, overflow checks and release process alone.
+
+The [measurement branch](https://github.com/wjhuang88/talos/commit/502b32c50e5578392af6a3d73a87a233222d657b)
+uses the same Cargo commands and test selection as the PDB trial, with
+this profile change. [4d019899c](https://github.com/wjhuang88/talos/commit/4d019899c808208042c9168d280b14b559358167)
+aligns redirected output handling and checkpoint failure uploads with
+the implementation. The successful path retains the same checks. Keep
+the first three qualifying pairs of each class, all failures and the
+[prime](https://github.com/wjhuang88/talos/actions/runs/53209302000)
+as a separate observation.

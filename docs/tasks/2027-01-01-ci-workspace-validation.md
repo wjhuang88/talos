@@ -391,3 +391,18 @@ parent times as well as headers within the Cargo command. All 11 quality
 tests passed. Replaying all 60 successful native job records through
 `ae84f56ea` preserved every executable, summary count, duration, Cargo and
 parent total. The four comparison results stand.
+
+## W4 Windows dependency trial
+
+The [two local pairs](../reference/ci-workspace-validation.md#windows-dependency-profile-trial)
+showed consistent CPU savings on the same 288 Plugin cases. In PowerShell
+7.7.1 on Linux, the workflow prebuild took 25.01 s after both library
+builds. The full checkpoint used the same Agent `453236e70b4821a1`,
+prepared in 0.34 s with zero compiles and passed in 14.32 s. The default
+CLI smoke passed after a 23.86 s build without compiling the signature
+dependency again. The compact, full, failure and missing-evidence
+PowerShell controls passed. Two focused workflow fixtures failed before
+passing the setting on all four builds and registering it in the cache key.
+The measurement branch passed all local suites and both validators.
+Compare `502b32c50` to the original baseline under unchanged limits.
+Do not relax a slow or failing Windows process assertion.
