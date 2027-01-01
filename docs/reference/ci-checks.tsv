@@ -29,9 +29,9 @@ computer-linux	Select the local build from GNU and supervise a private no-device
 computer-linux	Check a local 0.2.0 task without desktop access	@wjhuang88	93	Local GNU session without device access	packaging change	permanent	-	a3f1d850d517385d
 computer-linux	Setup actions	@wjhuang88	20	Runner checkout and selected build inputs	packaging change	permanent	-	5793fe4cdcff34f5
 language-consumers	Install GitHub Release languages and verify the host consumers	@wjhuang88	1279	Released language bundles in a clean profile	bundle change	permanent	-	20844c297d598efa
-language-consumers	Setup actions	@wjhuang88	16	Runner checkout and selected build inputs	bundle change	permanent	-	ab75e59658ebbbd8
+language-consumers	Setup actions	@wjhuang88	16	Runner checkout and selected build inputs	bundle change	permanent	-	e0e37b5f633f748e
 macos-desktop	Desktop explicit feature validation	@wjhuang88	578	Native macOS GUI libraries	UI feature change	permanent	-	6926c6e5762d735c
-macos-desktop	Setup actions	@wjhuang88	17	Runner checkout and selected build inputs	UI feature change	permanent	-	5974de84be7ca0ad
+macos-desktop	Setup actions	@wjhuang88	17	Runner checkout and selected build inputs	UI feature change	permanent	-	d5bf82178612074b
 macos-gate	Require all selected workspace, platform and packaging checks	@wjhuang88	1	Aggregate all selected results including skips	route change	permanent	-	d66d8ab2c6d1d39b
 windows-rust	Require both native Windows validation jobs	@wjhuang88	0	Aggregate workspace and desktop failures	route change	permanent	-	2fd625a1367a20d9
 windows-workspace	Record native Git transport executables	@wjhuang88	0	Capture actual runner executable paths	fixture or feature change	permanent	-	225ff0b8d81f0cc9
@@ -54,13 +54,13 @@ windows-workspace	Native PowerShell dependency audit (offline)	@wjhuang88	4	Real
 windows-workspace	Rebuilt CLI mock smoke	@wjhuang88	80	Default Windows CLI process and mock provider	fixture or feature change	permanent	-	239f2dda060add4a
 windows-workspace	Setup actions	@wjhuang88	88	Runner checkout and selected build inputs	fixture or feature change	permanent	-	4e51a791028309a0
 windows-desktop	Desktop explicit feature validation	@wjhuang88	615	Windows UI tests need serial test execution	scheduling or UI change	permanent	-	cd7157125f0d9234
-windows-desktop	Setup actions	@wjhuang88	31	Runner checkout and selected build inputs	scheduling or UI change	permanent	-	c32473aea8489cd3
+windows-desktop	Setup actions	@wjhuang88	31	Runner checkout and selected build inputs	scheduling or UI change	permanent	-	2ef73a28a82e4223
 linux-desktop	Native display and font development dependencies	@wjhuang88	19	Native GUI and sandbox prerequisites	Linux feature change	permanent	-	74fcc8a8780cb9ef
 linux-desktop	Native Bubblewrap isolation regressions	@wjhuang88	75	Require installed Bubblewrap	Linux feature change	permanent	-	87e2bd6b880a57a0
 linux-desktop	Verify Session exclusion on Linux	@wjhuang88	24	Native Linux lease behavior	Linux feature change	permanent	-	afae0a789f2515fb
 linux-desktop	SDK and storage contracts	@wjhuang88	142	Linux lacks a workspace test transcript	Linux feature change	permanent	-	e079eef9f7c02cfb
 linux-desktop	Desktop explicit feature validation	@wjhuang88	277	Linux Desktop feature and UI tests	Linux feature change	permanent	-	ecab80b81505111e
-linux-desktop	Setup actions	@wjhuang88	13	Runner checkout and selected build inputs	Linux feature change	permanent	-	5974de84be7ca0ad
+linux-desktop	Setup actions	@wjhuang88	13	Runner checkout and selected build inputs	Linux feature change	permanent	-	d5bf82178612074b
 remote-governance-reconciliation	Validate open Issue ownership and synchronization comments	@wjhuang88	61	Live Issue to owner reconciliation	owner policy change	permanent	-	807fb1847a1c1c25
 remote-governance-reconciliation	Setup actions	@wjhuang88	2	Runner checkout and selected build inputs	owner policy change	permanent	-	e50051900d6c0602
 windows-installer-fixture	PowerShell installer fixture (offline)	@wjhuang88	2	PowerShell offline installation	installer change	permanent	-	47eb3ffd1a1493bc
