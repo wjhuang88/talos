@@ -131,48 +131,56 @@ AGENT = {"talos_agent": (CHECKPOINT,)}
 
 
 def require_passes(output, expected):
-    """Require each named libtest success exactly once inside its own Cargo binary."""
-    binary = pending = None
-    passed = Counter()
-    seen = Counter()
-    totals = {}
-    for line in output.splitlines():
-        line = line.strip()
+    """Pair ordered Cargo headers (stderr) and complete parent suites (stdout)."""
+    binaries, suites = [], []
+    running = None
+    results = Counter()
+    for raw in output.splitlines():
+        line = raw.strip()
         if line.startswith("Doc-tests "):
-            binary = pending = None
-        elif line.startswith("Running "):
+            binaries.append(None)
+        elif line.startswith(("Running unittests ", "Running tests/", "Running tests\\")):
             match = re.fullmatch(
-                r"Running (?:unittests src/lib\.rs|tests/([\w-]+)\.rs) "
+                r"Running (unittests [\w./-]+|tests/[\w./-]+) "
                 r"\(.*/([\w-]+)-[a-f0-9]{16}(?:\.exe)?\)", line.replace("\\", "/"),
             )
-            # A Cargo stderr header can precede the last stdout lines of
-            # the previous suite. Wait for the next libtest banner.
-            pending = match[2] if match else ""
-            if pending in expected:
-                source = None if pending.startswith("talos_") else pending
-                if match[1] != source:
-                    raise ValueError(f"Unexpected test source for {pending}")
-                seen[pending] += 1
-        elif pending is not None and re.fullmatch(r"running \d+ tests?", line):
-            binary, pending = pending, None
-        elif binary in expected:
-            if line.startswith("test result: FAILED"):
-                raise ValueError(f"Failed test suite: {binary}")
-            # With --nocapture a child harness can also print a summary.
-            # The final summary belongs to the parent.
-            if match := re.match(r"test result: ok\. (\d+) passed; 0 failed;", line):
-                totals[binary] = int(match[1])
-            if match := re.fullmatch(r"test ([\w:]+) \.\.\. (.+)", line):
-                if match[1] in expected[binary] and match[2] != "ok":
-                    raise ValueError(f"Required test did not pass: {binary}::{match[1]}")
-                passed[binary, match[1]] += 1
-    missing = [f"{binary}::{name}" for binary, names in expected.items()
-               for name in names if seen[binary] != 1 or passed[binary, name] != 1]
-    if missing:
-        raise ValueError(f"Missing or duplicate native passes: {missing}")
+            if not match:
+                raise ValueError("Unrecognized Cargo test header")
+            source, binary = match.groups()
+            if binary == "supervised_stdio_macos":  # harness = false in talos-mcp
+                continue
+            if binary in expected:
+                path = "unittests src/lib.rs" if binary.startswith("talos_") else f"tests/{binary}.rs"
+                if source != path:
+                    raise ValueError(f"Unexpected test source for {binary}")
+            binaries.append(binary)
+        elif running is None:
+            if match := re.fullmatch(r"running (\d+) tests?", line):
+                running = int(match[1])
+        elif match := re.fullmatch(r"test ([\w:]+) \.\.\. (.+)", line):
+            results[match.groups()] += 1
+        elif line.startswith("test result: "):
+            # --nocapture may include child harnesses. A child summary
+            # with fewer tests cannot close its parent.
+            counts = re.findall(r"(\d+) (?:passed|failed|ignored|measured);", line)
+            if counts and sum(map(int, counts)) == running:
+                summary = re.match(r"test result: ok\. (\d+) passed; 0 failed;", line)
+                suites.append((int(summary[1]) if summary else 0, results))
+                results = Counter()
+                running = None
+
+    if running is not None or len(binaries) != len(suites):
+        raise ValueError("Missing or incomplete Cargo test suite")
+    seen = Counter(binaries)
     for binary, names in expected.items():
-        if totals.get(binary, 0) < len(names):
-            raise ValueError(f"Missing or incomplete test summary for {binary}")
+        if seen[binary] != 1:
+            raise ValueError(f"Missing or duplicate test binary: {binary} for {names}")
+        total, results = suites[binaries.index(binary)]
+        missing = [name for name in names if results[name, "ok"] != 1]
+        if missing:
+            raise ValueError(f"Missing or duplicate native passes: {binary} {missing}")
+        if total < len(names) or any(name in names and status != "ok" for name, status in results):
+            raise ValueError(f"Failed or incomplete test suite: {binary}")
         print(f"{binary}: {len(names)}/{len(names)} named contracts passed", flush=True)
 
 
