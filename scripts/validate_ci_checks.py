@@ -17,9 +17,9 @@ SCRIPT = re.compile(r"(?:\bscripts/|(?<![\w.-]))((?:[\w-]+/)*[\w-]+\.(?:py|sh|ps
 
 def references(name, text):
     if not name.endswith(".py"):
-        for line in text.splitlines():
-            # Ignore data-only file lists in governance checks.
-            if not re.fullmatch(r'\s*"?scripts/[\w./-]+"?\s+\\', line):
+        for line in text.replace("\\\n", " ").splitlines():
+            # The claim validator reads these files as text, without running them.
+            if not line.lstrip().startswith("validate_required_file_text "):
                 yield from SCRIPT.findall(line.replace("\\", "/"))
         return
     tree = ast.parse(text)

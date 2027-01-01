@@ -1,7 +1,7 @@
 job	contract	owner	seconds	isolation	review	expires	exit	signature
 governance	Validate project governance	@wjhuang88	68	Repository ownership and evidence checks	policy change	permanent	-	b1289a3dca52046b
 governance	Validate collaboration claims	@wjhuang88	6	Independent collaboration records	policy change	permanent	-	e5e69942b638a082
-governance	Check workflow inventory, routing, reports and release fixtures	@wjhuang88	2	Offline workflow and failure fixtures	policy change	permanent	-	01092753c9de72a6
+governance	Check workflow inventory, routing, reports and release fixtures	@wjhuang88	2	Offline workflow and failure fixtures	policy change	permanent	-	70602cb337d693bc
 governance	Lint changed Actions workflows	@wjhuang88	0	Static Actions syntax before native runs	policy change	permanent	-	8ad8a76288e88b12
 governance	Setup actions	@wjhuang88	4	Runner checkout and selected build inputs	policy change	permanent	-	9469baf66bf635b4
 classify-changes	Classify from trusted target-branch policy	@wjhuang88	0	Trusted target revision selects the route	route change	permanent	-	b18b9bdf5b0d5eb4
