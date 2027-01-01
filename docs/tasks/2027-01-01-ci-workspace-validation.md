@@ -227,3 +227,25 @@ tests passed. Do not infer the cause or weaken the assertion. Use the
 same-SHA macOS job retry for diagnosis only. Keep the separate
 [I404 investigation](../iterations/I404-signed-store-locks.md#evidence-before-activation)
 with its owner. Next, require native confirmation on the corrected revision.
+
+## W4 first comparison and next trial
+
+The [first measurements](../reference/ci-workspace-validation.md#results-by-run)
+cover six eligible runs per revision. At `031dd13c1` both cold jobs and
+both runner totals meet the original limits. Exact macOS Cargo and elapsed
+medians fell 19.19% and 20.31%. Windows fell 9.61% and 2.48%, short of
+15% and 10%. The comparator returned 1. Keep these results and all failures.
+The Windows prebuild alone still took a median 363 seconds in Cargo on
+an exact hit. Keep Tools, Plugin, CLI and Agent deadlines unchanged.
+
+Test one additional variable at the same product revision. Use the
+Rust 1.99.0 bundled `rust-lld.exe` in the Windows workspace job only.
+The [compiler selects MSVC mode](https://github.com/rust-lang/rust/blob/b940084d7eb6a299eb4bfeb8e34901bc051e7ac4/compiler/rustc_target/src/spec/mod.rs#L308-L346)
+and [supplies its bundled tools and native library paths](https://github.com/rust-lang/rust/blob/b940084d7eb6a299eb4bfeb8e34901bc051e7ac4/compiler/rustc_codegen_ssa/src/back/linker.rs#L54-L138).
+Keep the same native target, compiler, SDK, feature graphs, test harness
+and all assertions. The default linker remains in the independent Windows
+Desktop, Computer, Kit and release builds. A missing linker must fail
+the experiment. Require a fresh paired comparison against `e10fbc3d8`,
+including three first successes for each cache state. Drop the trial
+if it loses coverage or fails to improve cost. Check native failure
+signatures and follow up on recurring cases before closing.
