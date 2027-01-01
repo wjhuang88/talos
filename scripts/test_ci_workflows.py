@@ -187,6 +187,39 @@ class ContractTests(unittest.TestCase):
                     native.main()
                 self.assertIn(warning, buffer.getvalue().decode("utf-8"))
 
+    def test_windows_compact_requires_checkpoint_in_the_ordinary_suite(self):
+        with TemporaryDirectory() as folder:
+            log = Path(folder) / "workspace.log"
+            cases = native.STORAGE | native.WINDOWS
+            log.write_text(self.transcript(cases), encoding="utf-8")
+            with (patch.object(sys, "argv", ["selector", "--windows", str(log)]),
+                  patch.object(native, "report_tree"), patch.object(native, "verify") as verify,
+                  patch.dict(os.environ, TALOS_TEST_CHECKPOINT_FIXTURE="compact")):
+                with self.assertRaisesRegex(ValueError, native.CHECKPOINT):
+                    native.main()
+                verify.assert_not_called()
+                log.write_text(self.transcript(cases | native.AGENT), encoding="utf-8-sig")
+                native.main()
+                verify.assert_called_once_with(
+                    ("talos-runtime", "--features", "local-storage", "--lib", "--test", "i421_notebook"),
+                    native.RUNTIME)
+
+    def test_macos_denial_requires_named_pass_and_real_filesystem_error(self):
+        lines = [line.strip() for line in JOBS["preflight"].splitlines()
+                 if line.strip().startswith("grep ") and '"${result_log}"' in line]
+        evidence = ("test pending_submission::tests::recovery_preserves_filesystem_permission_errors ... ok\n"
+                    "test result: ok. 1 passed; 0 failed; 0 ignored\n"
+                    "pending-journal permission fixture filesystem_error=PermissionDenied\n")
+        with TemporaryDirectory() as folder:
+            log = Path(folder) / "denial.log"
+            for text in (evidence, evidence.replace("PermissionDenied", "NotFound"),
+                         evidence.replace("1 passed", "0 passed"), evidence.replace("recovery_", "other_")):
+                log.write_text(text, encoding="utf-8")
+                result = subprocess.run(["bash", "-eu", "-c", "\n".join(lines)],
+                                        env={**os.environ, "result_log": str(log)},
+                                        stdout=subprocess.DEVNULL, timeout=10)
+                self.assertEqual(result.returncode == 0, text == evidence)
+
 
 class WorkflowTests(unittest.TestCase):
     def test_exact_inventory_and_timeouts(self):
