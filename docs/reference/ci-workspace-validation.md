@@ -57,6 +57,25 @@ retry can be carried over under new job IDs. Charge their runner time once.
   queue and elapsed distributions using the wider attempt window. Report
   medians and ranges for small cohorts. Keep raw logs out of the repository.
 
+### Repeat the performance check
+
+Retain the full attempt ledger. Prepare one JSONL file per revision with
+the reporter above, selecting all comparable, successful first attempts
+from the declared window. Keep priming runs, mixed cache states, retries
+and exclusions in the ledger with their reasons. Confirm equivalent commands
+and required coverage in the workflow diff. With both revisions available
+in the local Git checkout, run the following.
+
+```sh
+python3 -B scripts/compare_workspace_cost.py baseline.jsonl candidate.jsonl
+```
+
+Each side needs at least three full paired cold runs and three full paired
+exact hits. Each numeric triple is minimum, median and maximum in seconds.
+The check compares the held source trees, runner inputs, job sets and
+budgets. Invalid inputs and missed budgets return nonzero. The report
+cannot establish test coverage or approve a merge or release.
+
 ## Initial coverage review
 
 [Original workflow](https://github.com/wjhuang88/talos/blob/a842a3376c46c390393460bb485178dd6d9bf018/.github/workflows/ci.yml)
