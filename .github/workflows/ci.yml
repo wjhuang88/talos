@@ -797,7 +797,7 @@ jobs:
             $checkpoint = 'session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor'
             $filters = @()
             if ($env:TALOS_TEST_CHECKPOINT_FIXTURE -eq 'full') {
-              $log = Join-Path $env:RUNNER_TEMP 'agent-checkpoint.log'
+              $log = Join-Path $PWD 'windows-agent-checkpoint-validation.log'
               cargo test --workspace --locked --features talos-runtime/shared-composition --lib --color never -- --exact $checkpoint --nocapture 2>&1 |
                 Tee-Object -FilePath $log
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -855,6 +855,7 @@ jobs:
         with:
           name: windows-workspace-test-failure-${{ github.event.pull_request.head.sha || github.sha }}
           path: |
+            windows-agent-checkpoint-validation.log
             windows-workspace-failures.log
             windows-workspace-tests.log
             windows-workspace-processes.jsonl

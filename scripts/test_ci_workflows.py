@@ -170,6 +170,24 @@ class ContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             native.require_passes("\n".join(lines), expected)
 
+    def test_late_and_early_headers_keep_the_original_executable_order(self):
+        expected = {"replay": ("restored",), "other": ("checked",)}
+        first, *body = self.transcript({"replay": ("restored",)}).splitlines()
+        second, *last = self.transcript({"other": ("checked",)}).splitlines()
+        native.require_passes("\n".join(body + [first]), {"replay": ("restored",)})
+        for lines in ([first, second] + body + last,
+                      [first] + body + last[:2] + [second] + last[2:]):
+            native.require_passes("\n".join(lines), expected)
+        # A child libtest summary cannot complete a larger parent suite.
+        child = ["running 1 test", "test nested ... ok", last[-1]]
+        parent = ["running 2 tests", *child, "test plain ... ok", body[1],
+                  body[-1].replace("1 passed", "2 passed")]
+        native.require_passes("\n".join([first, second] + parent + last), expected)
+        for invalid in ([second, first] + body + last, [first, second] + parent[:-1] + last,
+                        [first, second] + body[1:] + last, [first, second] + body + body):
+            with self.assertRaises(ValueError):
+                native.require_passes("\n".join(invalid), expected)
+
     def test_windows_cargo_diagnostics_preserve_unicode_and_failure(self):
         warning = "warning: talos-config: models.toml compressed: 10 → 2 bytes"
         text = warning + "\n" + self.transcript(native.STORAGE | native.RUNTIME)
@@ -242,6 +260,12 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("steps.workspace.outputs.started == 'true'", diagnostics)
         self.assertIn("steps.wal.outcome == 'failure'", diagnostics)
         self.assertIn("failure() && steps.workspace.outcome == 'failure'", diagnostics)
+        self.assertIn("$log = Join-Path $PWD 'windows-agent-checkpoint-validation.log'", ordinary)
+        self.assertIn("Tee-Object -FilePath $log", ordinary)
+        upload = diagnostics.split("Upload Windows workspace failure logs", 1)[1].split("      - name:", 1)[0]
+        for path in ("windows-agent-checkpoint-validation.log", "windows-workspace-tests.log",
+                     "windows-workspace-failures.log", "windows-workspace-processes.jsonl"):
+            self.assertIn(f"\n            {path}\n", upload)
         self.assertNotIn("validate_collaboration_claims.sh", JOBS["windows-desktop"])
         self.assertIn("runtime_lease::", JOBS["linux-desktop"])
         for name in ("linux-desktop", "preflight", "windows-workspace"):

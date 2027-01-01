@@ -340,3 +340,30 @@ process observations, control flow and all uploads. Restore the PDB option
 if it loses required evidence. At `8622747c9` production dispatch already
 allows cache recovery on main. Verify the measurement prime and repeat
 all paired checks at `ae84f56ea` before accepting the settings.
+
+## Failure evidence and ordered transcript replay
+
+The [Windows checkpoint failure](../reference/ci-workspace-validation.md#windows-pdb-trial)
+occurred before ordinary workspace execution. A controlled delay at the
+second index build on the unmodified Linux baseline reproduced both
+assertions and their diagnostic sequence. Keep the exact full fixture.
+Include its log in the existing failure artifact even if the ordinary
+workspace never starts. Keep the WAL trigger tied to ordinary execution.
+
+In a PowerShell 7.7.1 replay, a short test printed its pass and summary
+before the redirected Cargo header. The previous verifier rejected that
+valid result. Pair ordered binary headers and completed parent summaries,
+including doctests and the known harness-free MCP exception. Require all
+boundaries, correct source and name, one passing result and the original
+exit status. Real failures must still stop the step. Offline fixtures
+cover both stream orders, swapped binaries, nested summaries and gaps.
+
+The workflow's checkpoint block with a synthetic Cargo process passed
+the full and compact controls on Linux. A failing test propagated 101
+and retained the diagnostic. Incomplete evidence failed verification.
+Neither failure marked the ordinary tests started. Replayed six historical
+jobs and all three relevant jobs on each of the first five eligible
+`ae84f56ea` runs. All earlier identity and dependency reports matched.
+All 21 workflow tests, 11 quality tests, remaining suites, actionlint and
+both governance validators passed. Check the next native run and exact
+implementation head separately.

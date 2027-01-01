@@ -867,3 +867,89 @@ Inspect all Desktop restore results before attributing route savings.
 If richer symbols are needed for investigation, remove the target
 Rust flag in the reproduction environment. Preserve the native observer,
 failure uploads, CLI process and debug assertions.
+
+[53170148447](https://github.com/wjhuang88/talos/actions/runs/53170148447)
+primed Windows in a 181 s cache post step (2,257,605,701 bytes). macOS
+workspace hit the prior key. The missing macOS and Linux Desktop keys
+were populated. All three Desktop jobs restored exact matches on both
+53176136603 and 53176177241. The prime stays outside both groups.
+
+[53170157483](https://github.com/wjhuang88/talos/actions/runs/53170157483/job/164651077445)
+failed the unchanged language job when adding Rust 0.3.2 at 17:09:11 UTC.
+The HTTPS diagnostic lacked an HTTP status. The [same revision](https://github.com/wjhuang88/talos/actions/runs/53170148447/job/164651032524)
+reported success 45 seconds later. At 17:52 UTC the Linux download of
+asset 959726963 had 535,922 bytes. Its SHA-256 matched both the filename
+and release metadata. Neither observation explains the failed transfer.
+
+[53176136603](https://github.com/wjhuang88/talos/actions/runs/53176136603/job/164669908301)
+failed two macOS `Error::Expired` assertions in `review_tests.rs`.
+The quorum grant at line 150 had [failed previously](https://github.com/wjhuang88/talos/actions/runs/52649547479/job/162932360406)
+with identical signed-store sources. The expiry-at-commit case at
+line 413 failed again in [53176177241](https://github.com/wjhuang88/talos/actions/runs/53176177241/job/164670072452)
+at line 418. The latter case first appeared on December 20 and was
+absent from the December failure list. Both logs omit the returned error.
+
+On the original Linux workspace binary the two tests passed together
+ten times on two threads and the seven review cases passed three times
+on four threads. To check lock sensitivity, use a separate temporary
+directory for each exact case. In GDB pause at
+[`talos_plugin::signed::local::exclusive_lock`](https://github.com/wjhuang88/talos/blob/a842a3376c46c390393460bb485178dd6d9bf018/crates/talos-plugin/src/signed/publisher_review.rs#L399)
+on call 2 or 4 of `expiry_at_commit_does_not_consume_proof_and_reissue_keeps_the_root`
+or call 6 of `quorum_proves_possession_only_and_revocation_is_terminal`.
+Take an independent exclusive file lock on that fixture's `review.lock`.
+Holding the lock reproduced the exact assertions at 413, 418 and 150
+respectively. Releasing it before resuming passed all three controls.
+This establishes a baseline failure mode before the expiry decision.
+It cannot identify the holder or actual result on macOS. Keep the original
+concurrency, assertions and I404 scope.
+
+[53181743668](https://github.com/wjhuang88/talos/actions/runs/53181743668/job/164687746740)
+repeated the macOS missing-record assertion at line 472 described
+[above](#macos-linker-trial). [53185982380](https://github.com/wjhuang88/talos/actions/runs/53185982380/job/164701112827)
+received the same HTTPS error as the first cold attempt, this time
+for PHP 0.1.0. The [concurrent job](https://github.com/wjhuang88/talos/actions/runs/53185988998/job/164701230206)
+installed PHP 49 s later. The later Linux download of asset 955894593
+at 19:53 UTC matched the expected 445,063 bytes and both digests.
+Keep the full route failures, including both unsuccessful downloads.
+
+In successful run 53185988998 [Windows](https://github.com/wjhuang88/talos/actions/runs/53185988998/job/164701230176)
+printed a Git initial commit and its two detail lines for `a.txt`
+between `state::tests::history_submit_resets_cursor ...` and `ok`.
+On [macOS](https://github.com/wjhuang88/talos/actions/runs/53185988998/job/164701230203)
+a Git initialization message split the result for
+`splash::tests::alternate_screen_splash_uses_compact_wordmark_when_narrow`.
+The [TUI fixture](https://github.com/wjhuang88/talos/blob/ae84f56ea6e152e351d0b4dc247de0b00e9d33ec/crates/talos-tui/src/scrollback_status_git.rs#L299-L311)
+runs these commands. For this comparison only, match the exact intervening
+Git output and the following standalone `ok` in each respective job.
+Both TUI summaries had zero filtered cases and 747 and 741 passes
+respectively. The resulting name multisets matched the baseline.
+
+[53197004968](https://github.com/wjhuang88/talos/actions/runs/53197004968/job/164736226403)
+repeated the Swift `PlainText` assertion from the baseline prime. Its
+[Windows checkpoint](https://github.com/wjhuang88/talos/actions/runs/53197004968/job/164736226488)
+failed in 11.76 s. It reported `linear_index_build_failed`,
+`archive_evidence_not_applicable` and two delivery failures with no
+history or query and 1,999,990 and 1,999,996 µs left. The first refusal
+was `history_search(user, step 5)` at the second submission.
+[CI4728](../tasks/CI4728-windows-checkpoint-diagnostic-report.md)
+reported a similar index failure during restart. That was a different
+phase. [I425](../iterations/I425-go.md) also reports an earlier step 5
+refusal with a different preparation diagnostic.
+
+On the unmodified Linux baseline workspace binary run the same exact
+full case with `--nocapture` under GDB. The [initial indexing work](https://github.com/wjhuang88/talos/blob/a842a3376c46c390393460bb485178dd6d9bf018/crates/talos-agent/src/checkpoint_history.rs#L160-L168)
+has at most two seconds. Continuing at the first
+`SessionIndex::begin_recovery_build` passed in 14.36 s. A 2.2 s pause
+there produced the two preparation codes but still passed in 18.52 s.
+Pausing 2.2 s at the second call instead reproduced the whole sequence,
+including both failed deliveries, the assertions at `tests.rs:7306`
+and `8024`, and the first refusal at step 5. The Windows diagnostic
+identifies the failing index operation without its underlying error.
+Keep the full 8,300 records and deadlines.
+
+The [failure artifact](https://github.com/wjhuang88/talos/actions/runs/53197004968/artifacts/18424917950)
+had only the process sample. The ordinary suite never started, so WAL
+correctly stayed skipped. Retain the existing checkpoint transcript in
+the failed step's artifact alongside any ordinary logs. This changes
+diagnostics only. Successful measurements run the same Cargo commands
+and skip the failure upload.

@@ -88,7 +88,9 @@ target-selected code, not both sides of those conditional branches on one runner
   separately using workspace libraries. Only after a verified pass can the workspace command
   skip that exact case. Compact mode requires it in the ordinary workspace results.
 - Normal Windows steps require prior success. The WAL probe follows an attempted workspace
-  test even after failure. The failure log upload applies to a failed test step.
+  test even after failure. On a failed test step the upload includes the available
+  checkpoint transcript, workspace log, failure summary and process samples.
+  A failed isolated checkpoint stops the job before ordinary execution and WAL.
 - `cargo fetch --locked` and the dependency audit inspect dependency resolution; fetching optional
   dependencies is not equivalent to compiling or testing each optional feature.
 - Workspace checks use configured/default feature resolution. The explicit feature lanes above

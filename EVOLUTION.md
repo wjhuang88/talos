@@ -5,6 +5,16 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2027-01-02 - Retain failures before workspace startup
+
+- [Run 53197004968](https://github.com/wjhuang88/talos/actions/runs/53197004968/job/164736226488)
+  failed at the isolated checkpoint. The uploaded artifact contained only the process sample.
+- The ordinary test log did not exist yet and the checkpoint log lived outside the upload paths.
+  Include that transcript in the same failure artifact.
+- A short PowerShell replay delivered a complete libtest result before its Cargo header.
+  Pair the streams by executable order and require a complete parent summary.
+  [Workflow fixtures](scripts/test_ci_workflows.py) check both stream orders and upload paths.
+
 ## 2027-01-01 - Preserve Cargo diagnostics through redirected Windows output
 
 - Trigger: CI-001 pilot [53067687158](https://github.com/wjhuang88/talos/actions/runs/53067687158/job/164328489796).
