@@ -242,7 +242,8 @@ class WorkflowTests(unittest.TestCase):
 
     def test_reuse_workspace_results_without_losing_isolation(self):
         win = JOBS["windows-workspace"]
-        graph = "cargo test --workspace --locked --features talos-runtime/shared-composition"
+        graph = ("cargo test --workspace --locked --features talos-runtime/shared-composition "
+                 "--config $env:TALOS_WINDOWS_CARGO_CONFIG")
         self.assertIn(graph + " --no-run", win)
         self.assertIn(graph + " --lib --color never -- --exact $checkpoint --nocapture", win)
         self.assertIn(graph + " --color never -- --nocapture @filters", win)
@@ -257,6 +258,21 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("filesystem_error=PermissionDenied", mac)
         self.assertIn("test result: ok. 1 passed", mac)
         self.assertIn("cargo build --locked -p talos-cli", mac)
+
+    def test_windows_signature_dependency_profile_is_scoped_and_cached(self):
+        key = "TALOS_WINDOWS_CARGO_CONFIG"
+        win = JOBS["windows-workspace"]
+        profile = "profile.dev.package.curve25519-dalek.opt-level=2"
+        self.assertIn(f'\n      {key}: "{profile}"\n', win.split("    steps:", 1)[0])
+        self.assertIn(f"\n          env-vars: {key}\n", win.split("Swatinem/rust-cache@", 1)[1])
+        self.assertEqual(win.count(f"--config $env:{key}"), 4)
+        self.assertIn(f"cargo run -p talos-cli --locked --config $env:{key} -- --mock", win)
+        self.assertEqual(CI.count(key), 6)
+        self.assertEqual(CI.count(profile), 1)
+        for path in [*WORKFLOWS.glob("*.yml"), ROOT / "scripts/release_preflight.sh"]:
+            if path.name != "ci.yml":
+                self.assertNotIn(key, path.read_text(encoding="utf-8"), path)
+                self.assertNotIn(profile, path.read_text(encoding="utf-8"), path)
 
     def test_cache_and_debug_settings_keep_release_and_local_defaults(self):
         for name in ("preflight", "windows-workspace"):

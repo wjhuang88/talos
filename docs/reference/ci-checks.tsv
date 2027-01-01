@@ -1,7 +1,7 @@
 job	contract	owner	seconds	isolation	review	expires	exit	signature
 governance	Validate project governance	@wjhuang88	68	Repository ownership and evidence checks	policy change	permanent	-	b1289a3dca52046b
 governance	Validate collaboration claims	@wjhuang88	6	Independent collaboration records	policy change	permanent	-	e5e69942b638a082
-governance	Check workflow inventory, routing, reports and release fixtures	@wjhuang88	2	Offline workflow and failure fixtures	policy change	permanent	-	534310dccee72ff9
+governance	Check workflow inventory, routing, reports and release fixtures	@wjhuang88	2	Offline workflow and failure fixtures	policy change	permanent	-	eab697eeb6daf8b6
 governance	Lint changed Actions workflows	@wjhuang88	0	Static Actions syntax before native runs	policy change	permanent	-	8ad8a76288e88b12
 governance	Setup actions	@wjhuang88	4	Runner checkout and selected build inputs	policy change	permanent	-	9469baf66bf635b4
 classify-changes	Classify from trusted target-branch policy	@wjhuang88	0	Trusted target revision selects the route	route change	permanent	-	b18b9bdf5b0d5eb4
@@ -42,8 +42,8 @@ windows-workspace	Clippy workspace	@wjhuang88	36	Windows-only lint paths	fixture
 windows-workspace	Native model validation lifecycle tests	@wjhuang88	19	Minimal project-management with serial lifecycle	fixture or feature change	permanent	-	741837cb3ef6da24
 windows-workspace	Structured Git executable and path identity guard tests	@wjhuang88	174	Minimal Git features and executable identity	fixture or feature change	permanent	-	8c2a130d154c5ace
 windows-workspace	Focused PowerShell process, permission, and timeout tests	@wjhuang88	23	Shell-only child environment and process deadlines	fixture or feature change	permanent	-	a32a93719355f9ce
-windows-workspace	Build Windows workspace test binaries	@wjhuang88	481	Compile outside execution timeout	fixture or feature change	permanent	-	53b147e84596b7e0
-windows-workspace	Test workspace	@wjhuang88	1129	Native behavior and isolated full checkpoint	fixture or feature change	permanent	-	783448e9e9a65a04
+windows-workspace	Build Windows workspace test binaries	@wjhuang88	481	Compile outside execution timeout	fixture or feature change	permanent	-	6ee40913e1446b9c
+windows-workspace	Test workspace	@wjhuang88	1129	Native behavior and isolated full checkpoint	fixture or feature change	permanent	-	0907e92802952620
 windows-workspace	Native Git coverage and isolated SDK contracts	@wjhuang88	175	Require exact transport names and local-only SDK graph	fixture or feature change	permanent	-	c029a6b2ef3f0d74
 windows-workspace	Diagnose concurrent SQLite WAL path spelling	@wjhuang88	3	Concurrent WAL writes may fail independently	fixture or feature change	permanent	-	a9449d956c6b6050
 windows-workspace	Upload SQLite WAL path diagnostic	@wjhuang88	1	Keep both WAL outcomes for diagnosis	fixture or feature change	permanent	-	05e33d8f2609a38e
@@ -51,8 +51,8 @@ windows-workspace	Upload Windows workspace failure logs	@wjhuang88	1	Preserve ob
 windows-workspace	Validate project governance	@wjhuang88	16	Native PowerShell policy parity	fixture or feature change	permanent	-	4e611f5ce4831998
 windows-workspace	Fetch locked dependencies for offline all-feature audit	@wjhuang88	15	Fetch optional dependencies before offline audit	fixture or feature change	permanent	-	beb33b4d98d7155c
 windows-workspace	Native PowerShell dependency audit (offline)	@wjhuang88	4	Real Windows dependency collection	fixture or feature change	permanent	-	ac256264f889ef43
-windows-workspace	Rebuilt CLI mock smoke	@wjhuang88	80	Default Windows CLI process and mock provider	fixture or feature change	permanent	-	239f2dda060add4a
-windows-workspace	Setup actions	@wjhuang88	88	Runner checkout and selected build inputs	fixture or feature change	permanent	-	4e51a791028309a0
+windows-workspace	Rebuilt CLI mock smoke	@wjhuang88	80	Default Windows CLI process and mock provider	fixture or feature change	permanent	-	a2d30cdca661762b
+windows-workspace	Setup actions	@wjhuang88	88	Runner checkout and selected build inputs	fixture or feature change	permanent	-	acc661e1af022004
 windows-desktop	Desktop explicit feature validation	@wjhuang88	615	Windows UI tests need serial test execution	scheduling or UI change	permanent	-	cd7157125f0d9234
 windows-desktop	Setup actions	@wjhuang88	31	Runner checkout and selected build inputs	scheduling or UI change	permanent	-	2ef73a28a82e4223
 linux-desktop	Native display and font development dependencies	@wjhuang88	19	Native GUI and sandbox prerequisites	Linux feature change	permanent	-	74fcc8a8780cb9ef

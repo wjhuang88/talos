@@ -549,6 +549,8 @@ jobs:
       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld.exe
       # rustc still requests PDBs at debug=0. They are not used by workspace CI.
       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: "-C link-arg=/DEBUG:NONE"
+      # Use the same signature dependency for workspace tests and the default CLI.
+      TALOS_WINDOWS_CARGO_CONFIG: "profile.dev.package.curve25519-dalek.opt-level=2"
 
     steps:
       - uses: actions/checkout@v4
@@ -564,6 +566,7 @@ jobs:
         with:
           prefix-key: ${{ inputs.cache == 'cold' && 'ci001-empty' || 'v0-rust' }}
           save-if: ${{ inputs.cache == 'prime' }}
+          env-vars: TALOS_WINDOWS_CARGO_CONFIG
 
       - name: Record native Git transport executables
         shell: pwsh
@@ -712,7 +715,7 @@ jobs:
       - name: Build Windows workspace test binaries
         timeout-minutes: 20
         shell: pwsh
-        run: cargo test --workspace --locked --features talos-runtime/shared-composition --no-run
+        run: cargo test --workspace --locked --features talos-runtime/shared-composition --config $env:TALOS_WINDOWS_CARGO_CONFIG --no-run
 
       - name: Test workspace
         id: workspace
@@ -814,7 +817,7 @@ jobs:
             $filters = @()
             if ($env:TALOS_TEST_CHECKPOINT_FIXTURE -eq 'full') {
               $log = Join-Path $PWD 'windows-agent-checkpoint-validation.log'
-              cargo test --workspace --locked --features talos-runtime/shared-composition --lib --color never -- --exact $checkpoint --nocapture 2>&1 |
+              cargo test --workspace --locked --features talos-runtime/shared-composition --config $env:TALOS_WINDOWS_CARGO_CONFIG --lib --color never -- --exact $checkpoint --nocapture 2>&1 |
                 Tee-Object -FilePath $log
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
               python -B scripts/validate_native_contracts.py --checkpoint $log
@@ -822,7 +825,7 @@ jobs:
               $filters = @('--skip', $checkpoint)
             }
             "started=true" >> $env:GITHUB_OUTPUT
-            cargo test --workspace --locked --features talos-runtime/shared-composition --color never -- --nocapture @filters 2>&1 | Tee-Object -FilePath windows-workspace-tests.log
+            cargo test --workspace --locked --features talos-runtime/shared-composition --config $env:TALOS_WINDOWS_CARGO_CONFIG --color never -- --nocapture @filters 2>&1 | Tee-Object -FilePath windows-workspace-tests.log
             $testExit = $LASTEXITCODE
           } finally {
             Stop-Job -Job $observer -ErrorAction SilentlyContinue
@@ -891,7 +894,7 @@ jobs:
         run: ./scripts/test_dependency_windows.ps1 -Workspace
 
       - name: Rebuilt CLI mock smoke
-        run: cargo run -p talos-cli --locked -- --mock --print --no-init --no-context "windows shell portability smoke"
+        run: cargo run -p talos-cli --locked --config $env:TALOS_WINDOWS_CARGO_CONFIG -- --mock --print --no-init --no-context "windows shell portability smoke"
 
   windows-desktop:
     name: Windows Desktop explicit feature
