@@ -1,7 +1,7 @@
 """Summarize selected CI attempts without saving test output or runner environments."""
 
 import argparse
-from collections import Counter
+from collections import Counter, deque
 from datetime import datetime
 import json
 import re
@@ -30,7 +30,8 @@ def parse_log(log):
     builds, suites = [], []
     cache, restored, start = "unknown", None, None
     image, version, host, rust, fixture = (None,) * 5
-    current = pending = None
+    pending = deque()
+    running = None
     for raw in log.splitlines():
         stamp, _, text = raw.lstrip("\ufeff").partition(" ")
         if not re.fullmatch(r"[0-9T:.-]+Z", stamp):
@@ -60,20 +61,30 @@ def parse_log(log):
             builds.append(dict(profile=match[1], end=stamp, packages=compiling,
                                seconds=60 * int(match[2] or 0) + float(match[3])))
             compiling = Counter()
-            current = pending = None
+            pending.clear()
+            running = None
         elif match := BINARY.fullmatch(text):
-            # Cargo writes its next header to stderr before Actions may
-            # have drained the previous libtest stdout. Wait for its banner.
-            pending = dict(binary=match[1], artifact=match[2], start=stamp, seconds=None, summaries=0)
-            suites.append(pending)
-        elif pending and re.fullmatch(r"running \d+ tests?", text):
-            current, pending = pending, None
-        elif text.startswith(("Doc-tests ", "Running ", "##[group]Run ")):
-            current = pending = None
-        elif current is not None and (match := SUMMARY.fullmatch(text)):
-            # --nocapture may include child processes. The last summary is
-            # the parent on success. Never sum the nested test durations.
-            current.update(seconds=float(match[1]), summaries=current["summaries"] + 1)
+            # Cargo's stderr may lead several suites or trail the stdout
+            # banner. Both streams retain the same test executable order.
+            suite = dict(binary=match[1], artifact=match[2], start=stamp, seconds=None, summaries=0)
+            suites.append(suite)
+            if match[1] != "supervised_stdio_macos":  # harness = false in talos-mcp
+                pending.append(suite)
+        elif text.startswith(("Running ", "##[group]Run ")):
+            pending.clear()
+            running = None
+        elif running is None and (match := re.fullmatch(r"running (\d+) tests?", text)):
+            running = int(match[1])
+        elif running is not None and (match := SUMMARY.fullmatch(text)):
+            if pending:
+                pending[0]["summaries"] += 1
+            # An uncaptured child can emit its own summary or exit without
+            # one. Count only the summary covering the outer banner.
+            counts = re.findall(r"(\d+) (?:passed|failed|ignored|measured);", text)
+            if sum(map(int, counts)) == running:
+                if pending:
+                    pending.popleft()["seconds"] = float(match[1])
+                running = None
     return dict(image=image, image_version=version, host=host, toolchain=rust, fixture=fixture,
                 cache=cache, restore_s=restored, compiling=sum(packages.values()),
                 distinct=len(packages), workspace_compiles={k: v for k, v in packages.items()

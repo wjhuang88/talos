@@ -116,6 +116,31 @@ class WorkspaceCostTests(unittest.TestCase):
             overlap = log.replace("1m 02s", "2m 00s")
             self.assertEqual(job_report(self.job, 1, lambda _: overlap)["excluded"], "overlapping times")
 
+    def test_stdout_can_lead_or_trail_several_cargo_headers(self):
+        from report_workspace_cost import parse_log
+
+        def header(name):
+            return f"Running tests/{name}.rs (target/debug/deps/{name}-abcdefabcdef1234)"
+
+        def finish(count, seconds):
+            return (f"test result: ok. {count} passed; 0 failed; 0 ignored; 0 measured; "
+                    f"0 filtered out; finished in {seconds}s")
+
+        lines = [
+            header("first"), "running 3 tests", finish(3, 6.68),
+            "running 8 tests", header("second"), finish(8, 0.09),
+            header("supervised_stdio_macos"), header("third"), "running 5 tests",
+            "running 1 test", finish(1, 2), header("fourth"), header("fifth"),
+            finish(5, 3), "running 1 test", finish(1, 1),
+            "running 2 tests", "Doc-tests crate", finish(2, 4),
+            "running 1 test", finish(1, 7),
+        ]
+        report = parse_log("\n".join(f"2026-01-01T00:00:00Z {line}" for line in lines))
+        self.assertEqual([(s["binary"], s["seconds"]) for s in report["suites"]],
+                         [("first", 6.68), ("second", 0.09), ("supervised_stdio_macos", None),
+                          ("third", 3), ("fourth", 1), ("fifth", 4)])
+        self.assertEqual(report["test_s"], 14.77)
+
     def test_compare_fixed_cohorts_and_hold_inputs_constant(self):
         from compare_workspace_cost import compare
         from verified_pr_ci import NATIVE, PREFLIGHT, SHARED
