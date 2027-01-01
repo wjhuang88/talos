@@ -249,6 +249,15 @@ seven semantic capabilities in order. The package profile restricts
 both access requests and negotiation, so image support cannot enable
 visual tools. Manual selection and 0.1.0 keep `--session PID`.
 
+[ADR-178](../decisions/178-computer-visual.md) adds explicit full routes
+to this same task pipeline. After the seven ordered operations require
+`observe`, `click`, `scroll`, `type_text` and `press_key` in order.
+Linux passes the local session bus and session type plus either a local
+display number or a private runtime directory and two same-user socket
+names. Recheck endpoints at launch. The trusted helper verifies peers,
+login and live window ownership. macOS inherits no environment.
+Only separately approved observations enable visual input.
+
 ### MCP Session Boundary
 
 `talos-mcp` owns transport, dispatch, Talos-owned MCP DTOs, startup discovery, and remote tool

@@ -421,6 +421,18 @@ fn unix_actions_select_the_local_cpu_and_only_the_approved_abi() {
             _ => None,
         };
         assert_eq!(UnixActions.resolve(host), expected.filter(|_| eligible));
+        use ComputerPackageTarget::{MacVisual, WaylandVisual, WindowsVisual, X11Visual};
+        for route in [X11Visual, WaylandVisual] {
+            assert_eq!(
+                route.resolve(host),
+                expected.filter(|_| eligible && host.0 == "linux")
+            );
+        }
+        assert_eq!(
+            MacVisual.resolve(host),
+            expected.filter(|_| eligible && host.0 == "macos")
+        );
+        assert_eq!(WindowsVisual.resolve(host), WindowsActions.resolve(host));
         assert_eq!(
             WindowsActions.resolve(host),
             (host.3 == "x86_64-pc-windows-msvc").then_some(host)

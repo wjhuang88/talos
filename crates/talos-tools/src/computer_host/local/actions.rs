@@ -26,7 +26,7 @@ pub enum ComputerActionScope {
     Inspect,
     /// Also ask to overwrite a single unambiguous editable value.
     Replace,
-    /// Also ask for individual button invocations. Only the Windows
+    /// Also ask for individual button invocations. A visual
     /// action profile can additionally offer observation-bound input.
     Act,
 }
@@ -107,8 +107,8 @@ fn valid_capabilities(caps: &[Cap], target: ComputerPackageTarget) -> bool {
         SetValue,
         CloseSession,
     ];
-    (target.is_actions() && caps == required)
-        || (target == ComputerPackageTarget::WindowsActions
+    (!target.requires_visual() && target.is_actions() && caps == required)
+        || (target.supports_vision()
             && caps.starts_with(&required)
             && caps[required.len()..] == [Observe, Click, Scroll, TypeText, PressKey])
 }

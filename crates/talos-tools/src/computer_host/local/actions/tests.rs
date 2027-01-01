@@ -511,3 +511,45 @@ fn mismatched_receipts_do_not_admit_images_or_partial_capabilities() {
         assert!(!actions.permits(&scroll(0, 1)));
     }
 }
+
+#[test]
+fn full_routes_require_exact_receipt_and_consume_each_visual_target_once() {
+    use ComputerPackageTarget::*;
+    use talos_core::computer::ComputerRequest;
+    // Producer fixture from talos-plugins 1dc92d0f, no device required.
+    let frames: Vec<serde_json::Value> =
+        serde_json::from_str(include_str!("visual.json")).expect("frames");
+    let full: Vec<Cap> =
+        serde_json::from_value(frames[0]["result"]["capabilities"].clone()).expect("receipt");
+    for target in [WindowsVisual, MacVisual, X11Visual, WaylandVisual] {
+        for i in 0..full.len() {
+            let mut broken = full.clone();
+            broken.remove(i);
+            assert!(!valid_capabilities(&broken, target));
+            let mut broken = full.clone();
+            broken.swap(i, (i + 1) % full.len());
+            assert!(!valid_capabilities(&broken, target));
+        }
+        assert!(!valid_capabilities(&caps(), target));
+        assert!(!valid_capabilities(&full[..9], target));
+        let actions = Actions::new(Scope::Act, target);
+        for frame in &frames {
+            let op = ComputerRequest::parse(frame["request"].to_string().as_bytes())
+                .expect("v1")
+                .into_operation();
+            assert!(actions.permits(&op));
+            if effect(&op) {
+                assert!(actions.review(&op).is_some());
+                assert!(actions.consume(&op).is_some());
+                assert!(!actions.permits(&op));
+            }
+            actions
+                .accept(&op, &frame["result"].to_string(), Instant::now())
+                .expect("matched result");
+            if matches!(op, Op::ListWindows { .. }) {
+                assert!(!actions.available().contains(&Cap::Observe));
+                actions.allow_vision();
+            }
+        }
+    }
+}

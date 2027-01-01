@@ -1,6 +1,6 @@
 # COMPUTER-010 Select a full window action package
 
-Status: In Progress
+Status: Review
 
 Source: [#1650](https://github.com/wjhuang88/talos/issues/1650)
 
@@ -45,3 +45,10 @@ Read [I450](../../iterations/I450-computer-visual.md),
 [ADR-178](../../decisions/178-computer-visual.md),
 [Computer](../../reference/COMPUTER.md) and
 [COMPUTER-009](COMPUTER-009-unix-actions.md).
+
+## Host review
+
+[I450 evidence](../../iterations/I450-computer-visual.md#host-candidate)
+covers the explicit routes and synthetic checks in `5c042f972` and
+`b63b4c0d8`. Keep cross-platform CI, implementation approval and
+coordinated native qualification distinct.

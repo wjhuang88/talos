@@ -257,24 +257,50 @@ pub enum ComputerPackageTarget {
     /// musl hosts both require static musl. macOS requires a native build.
     /// Always require the same CPU. There is no fallback or download.
     UnixActions,
+    /// Full v1 actions on Windows x64 MSVC.
+    WindowsVisual,
+    /// Full v1 actions on native macOS.
+    MacVisual,
+    /// Full v1 actions on local X11 with a same-CPU static musl helper.
+    X11Visual,
+    /// Full v1 actions on native Sway Wayland with a same-CPU static musl helper.
+    WaylandVisual,
 }
 
 impl ComputerPackageTarget {
     /// Whether this selector requires the task-only 0.2.0 action profile.
     pub fn is_actions(self) -> bool {
-        matches!(self, Self::WindowsActions | Self::UnixActions)
+        self.requires_visual() || matches!(self, Self::WindowsActions | Self::UnixActions)
+    }
+
+    /// Require the complete ordered twelve-operation receipt (ADR-178).
+    pub fn requires_visual(self) -> bool {
+        matches!(
+            self,
+            Self::WindowsVisual | Self::MacVisual | Self::X11Visual | Self::WaylandVisual
+        )
+    }
+
+    /// Whether this route may negotiate window images after consent.
+    pub fn supports_vision(self) -> bool {
+        self.requires_visual() || self == Self::WindowsActions
     }
 
     fn resolve(self, host: Platform) -> Option<Platform> {
         match (self, host) {
             (Self::Host, _) => Some(host),
-            (Self::WindowsActions, ("windows", "x86_64", "msvc", _)) => Some(host),
-            (Self::UnixActions, ("macos", "x86_64" | "aarch64", "", _))
+            (Self::WindowsActions | Self::WindowsVisual, ("windows", "x86_64", "msvc", _)) => {
+                Some(host)
+            }
+            (Self::UnixActions | Self::MacVisual, ("macos", "x86_64" | "aarch64", "", _))
                 if cfg!(all(target_pointer_width = "64", target_endian = "little")) =>
             {
                 Some(host)
             }
-            (Self::UnixActions, ("linux", arch @ ("x86_64" | "aarch64"), "gnu" | "musl", _))
+            (
+                Self::UnixActions | Self::X11Visual | Self::WaylandVisual,
+                ("linux", arch @ ("x86_64" | "aarch64"), "gnu" | "musl", _),
+            )
             | (Self::StaticMusl, ("linux", arch @ ("x86_64" | "aarch64"), "gnu", _))
                 if cfg!(all(target_pointer_width = "64", target_endian = "little")) =>
             {
@@ -389,12 +415,17 @@ fn read_selected(
             }
             LocalHelper::Computer(
                 ComputerPackageTarget::Host
+                | ComputerPackageTarget::WindowsVisual
+                | ComputerPackageTarget::MacVisual
                 | ComputerPackageTarget::WindowsActions
                 | ComputerPackageTarget::UnixActions,
             ) => executable::matches,
-            LocalHelper::Computer(ComputerPackageTarget::StaticMusl) | LocalHelper::Browser => {
-                executable::static_musl
-            }
+            LocalHelper::Computer(
+                ComputerPackageTarget::StaticMusl
+                | ComputerPackageTarget::X11Visual
+                | ComputerPackageTarget::WaylandVisual,
+            )
+            | LocalHelper::Browser => executable::static_musl,
         };
         if !path.is_absolute()
             || path.extension().is_none_or(|s| s != "tbnd")

@@ -1,0 +1,50 @@
+[
+  {
+    "request": {"version":"talos.computer.executor/v1","operation":{"capabilities":{}}},
+    "result": {"capabilities":["capabilities","open_session","list_windows","observe_semantic","invoke_element","set_value","close_session","observe","click","scroll","type_text","press_key"]}
+  },
+  {
+    "request": {"version":"talos.computer.executor/v1","operation":{"open_session":{}}},
+    "result": {"session_opened":"10000000-0000-4000-8000-000000000001"}
+  },
+  {
+    "request": {"version":"talos.computer.executor/v1","operation":{"list_windows":{"session":"10000000-0000-4000-8000-000000000001"}}},
+    "result": {"windows":[{"session":"10000000-0000-4000-8000-000000000001","window":"10000000-0000-4000-8000-000000000002"}]}
+  },
+  {
+    "request": {"version":"talos.computer.executor/v1","operation":{"observe":{"session":"10000000-0000-4000-8000-000000000001","window":"10000000-0000-4000-8000-000000000002"}}},
+    "result": {"observed":{"observation":{"window":{"session":"10000000-0000-4000-8000-000000000001","window":"10000000-0000-4000-8000-000000000002"},"observation":"10000000-0000-4000-8000-000000000003"},"width":2,"height":1,"elements":[],"scale_milli":1500,"png_bytes":72}}
+  },
+  {
+    "request": {"version":"talos.computer.executor/v1","operation":{"scroll":{"target":{"pixel":{"observation":{"window":{"session":"10000000-0000-4000-8000-000000000001","window":"10000000-0000-4000-8000-000000000002"},"observation":"10000000-0000-4000-8000-000000000003"},"x":1,"y":0}},"horizontal":0,"vertical":-1}}},
+    "result": {"completed":{}}
+  },
+  {
+    "request": {"version":"talos.computer.executor/v1","operation":{"observe":{"session":"10000000-0000-4000-8000-000000000001","window":"10000000-0000-4000-8000-000000000002"}}},
+    "result": {"observed":{"observation":{"window":{"session":"10000000-0000-4000-8000-000000000001","window":"10000000-0000-4000-8000-000000000002"},"observation":"10000000-0000-4000-8000-000000000004"},"width":2,"height":1,"elements":[],"scale_milli":1500,"png_bytes":72}}
+  },
+  {
+    "request": {"version":"talos.computer.executor/v1","operation":{"click":{"target":{"pixel":{"observation":{"window":{"session":"10000000-0000-4000-8000-000000000001","window":"10000000-0000-4000-8000-000000000002"},"observation":"10000000-0000-4000-8000-000000000004"},"x":1,"y":0}}}}},
+    "result": {"completed":{}}
+  },
+  {
+    "request": {"version":"talos.computer.executor/v1","operation":{"observe":{"session":"10000000-0000-4000-8000-000000000001","window":"10000000-0000-4000-8000-000000000002"}}},
+    "result": {"observed":{"observation":{"window":{"session":"10000000-0000-4000-8000-000000000001","window":"10000000-0000-4000-8000-000000000002"},"observation":"10000000-0000-4000-8000-000000000005"},"width":2,"height":1,"elements":[],"scale_milli":1500,"png_bytes":72}}
+  },
+  {
+    "request": {"version":"talos.computer.executor/v1","operation":{"press_key":{"observation":{"window":{"session":"10000000-0000-4000-8000-000000000001","window":"10000000-0000-4000-8000-000000000002"},"observation":"10000000-0000-4000-8000-000000000005"},"key":"right"}}},
+    "result": {"completed":{}}
+  },
+  {
+    "request": {"version":"talos.computer.executor/v1","operation":{"observe":{"session":"10000000-0000-4000-8000-000000000001","window":"10000000-0000-4000-8000-000000000002"}}},
+    "result": {"observed":{"observation":{"window":{"session":"10000000-0000-4000-8000-000000000001","window":"10000000-0000-4000-8000-000000000002"},"observation":"10000000-0000-4000-8000-000000000006"},"width":2,"height":1,"elements":[],"scale_milli":1500,"png_bytes":72}}
+  },
+  {
+    "request": {"version":"talos.computer.executor/v1","operation":{"type_text":{"observation":{"window":{"session":"10000000-0000-4000-8000-000000000001","window":"10000000-0000-4000-8000-000000000002"},"observation":"10000000-0000-4000-8000-000000000006"},"text":"中文✓"}}},
+    "result": {"completed":{}}
+  },
+  {
+    "request": {"version":"talos.computer.executor/v1","operation":{"close_session":{"session":"10000000-0000-4000-8000-000000000001"}}},
+    "result": {"completed":{}}
+  }
+]

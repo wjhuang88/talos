@@ -93,7 +93,7 @@ pub enum ComputerEvent {
         target: ComputerTarget,
         /// Only this inventoried window is eligible.
         window: WindowRef,
-        /// Drop to continue without images. This does not approve disclosure.
+        /// Dropping ends a full visual request. This does not approve disclosure.
         approve: oneshot::Sender<()>,
     },
     /// Separate optional consent for the current model to see target images.
@@ -102,7 +102,7 @@ pub enum ComputerEvent {
         target: ComputerTarget,
         /// The same window reviewed for capture.
         window: WindowRef,
-        /// Drop to continue with semantic controls only.
+        /// Dropping ends a full visual request. Legacy Windows retains semantic access.
         approve: oneshot::Sender<()>,
     },
     /// Review one exact action on a current observation.
@@ -243,6 +243,27 @@ impl ComputerTasks {
             ComputerPackageTarget::UnixActions
         };
         Self::setup_for(home, package, digest, target).await
+    }
+
+    /// Select a full visual helper for an explicit desktop route. Supply a
+    /// trusted local package and independent digest as for [Self::setup_actions].
+    /// Only visual targets are accepted. Setup grants no access. The operator
+    /// must review the application, capture, model disclosure and each effect.
+    pub async fn setup_visual(
+        home: &Path,
+        package: PathBuf,
+        digest: String,
+        target: ComputerPackageTarget,
+    ) -> Result<(Self, mpsc::Receiver<ComputerEvent>), SelectionError> {
+        if !target.requires_visual() {
+            return Err(SelectionError::Package);
+        }
+        Self::setup_for(home, package, digest, target).await
+    }
+
+    /// Whether the operator explicitly selected the complete visual profile.
+    pub fn visual_enabled(&self) -> bool {
+        self.0.package_target.requires_visual()
     }
 
     /// Require an exact match for the host platform, including its ABI.
@@ -387,7 +408,9 @@ impl AgentTool for ComputerTasks {
     }
 
     fn description(&self) -> &str {
-        if self.0.actions() {
+        if self.visual_enabled() {
+            Self::VISUAL_DESCRIPTION
+        } else if self.0.actions() {
             Self::ACTION_DESCRIPTION
         } else {
             Self::DESCRIPTION
@@ -400,9 +423,9 @@ impl AgentTool for ComputerTasks {
     }
 
     fn computer_access_schema(&self, image_input: bool) -> Option<serde_json::Value> {
-        self.0
-            .actions()
-            .then(|| Self::action_schema(None, image_input && self.0.supports_vision()))
+        self.0.actions().then(|| {
+            Self::action_schema(None, image_input && self.0.package_target.supports_vision())
+        })
     }
 
     fn requires_original_invocation(&self) -> bool {
@@ -513,7 +536,7 @@ impl ComputerTask for Task {
         if !self.session.actions() {
             return None;
         }
-        let image_input = image_input && self.session.supports_vision();
+        let image_input = image_input && self.session.package_target.supports_vision();
         // A prepared or authorized call owns this lock until its receipt is
         // applied. Revoke its task and every outstanding grant synchronously
         // if we cannot retire the visual binding in place.
@@ -526,7 +549,11 @@ impl ComputerTask for Task {
         self.image_input.store(image_input, Ordering::Release);
         let policy = binding.as_ref().map(|b| &b.policy);
         if !image_input && let Some(policy) = policy {
-            policy.visual.store(false, Ordering::Release);
+            if policy.visual.swap(false, Ordering::AcqRel)
+                && self.session.package_target.requires_visual()
+            {
+                self.revoke();
+            }
             if let Some(actions) = policy.actions.as_ref() {
                 actions.withdraw_vision();
             }
@@ -579,7 +606,11 @@ impl ComputerTask for Task {
                     ComputerActionIntent::InspectWithVision => (Scope::Inspect, true),
                     _ => return Err(Error::Denied),
                 };
-                if visual && !self.session.supports_vision() {
+                if visual
+                    && (!self.session.package_target.supports_vision()
+                        || (self.session.package_target.requires_visual()
+                            && !self.image_input.load(Ordering::Acquire)))
+                {
                     return Err(Error::Denied);
                 }
                 Request::Access {
@@ -741,10 +772,6 @@ impl AuthorizedToolInvocation for Dispatch {
 impl Session {
     fn actions(&self) -> bool {
         self.package_target.is_actions()
-    }
-
-    fn supports_vision(&self) -> bool {
-        self.package_target == ComputerPackageTarget::WindowsActions
     }
 
     // Reserve both messages before granting access. A slow client may
