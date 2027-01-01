@@ -157,6 +157,8 @@ jobs:
         if: needs.classify-changes.outputs.full_validation != 'false'
         with:
           toolchain: 1.99.0
+          # Rust 1.99.0 on Apple Silicon needs libLLVM beside the target libraries (rust-lang/rust#163947).
+          components: llvm-tools
 
       - name: Configure macOS workspace linker
         if: needs.classify-changes.outputs.full_validation != 'false'
