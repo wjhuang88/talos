@@ -547,6 +547,8 @@ jobs:
       CARGO_INCREMENTAL: "0"
       # Use the pinned compiler's MSVC-compatible linker for workspace tests only.
       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld.exe
+      # rustc still requests PDBs at debug=0. They are not used by workspace CI.
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: "-C link-arg=/DEBUG:NONE"
 
     steps:
       - uses: actions/checkout@v4
