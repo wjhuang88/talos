@@ -8,6 +8,8 @@ mod agent_tool;
 mod authorization;
 mod browser_arguments;
 mod cleanup;
+mod git_review;
+pub use git_review::GitCommandReview;
 mod mutation_progress;
 mod network;
 pub use mutation_progress::{observe_file_mutation, record_file_mutation};

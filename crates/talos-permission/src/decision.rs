@@ -185,6 +185,21 @@ impl<'a> PermissionRequest<'a> {
         self.facets
     }
 
+    /// Check display consistency without replacing the original policy request.
+    /// Eligibility, host trust and dispatch authorization remain separate.
+    pub fn matches_git_review(&self, review: &talos_core::tool::GitCommandReview) -> bool {
+        matches!(self.provenance(), ToolProvenance::Native)
+            && review.matches_input(self.input())
+            && self.tool_name() == review.tool_name()
+            && review.required_facets().iter().all(|expected| {
+                self.facets().iter().any(|actual| {
+                    actual.nature == expected.nature
+                        && actual.resource == expected.resource
+                        && actual.resource_kind == expected.resource_kind
+                })
+            })
+    }
+
     pub(crate) const fn input(&self) -> &Value {
         self.input
     }
