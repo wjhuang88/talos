@@ -187,3 +187,18 @@ the classifier with an empty dispatch context and verifies the full
 selection. A dispatch cannot prove a PR for either release or push reuse.
 Next, verify the first five full executions after merge, using authorized
 main dispatches where automatic pushes reuse existing PR evidence.
+
+## Interleaved output checkpoint
+
+[Cold baseline](https://github.com/wjhuang88/talos/actions/runs/53063530521/job/164314817204)
+passed, but replaying its macOS log first lost the three-case replay
+summary. The next Cargo header preceded it. The verifier now waits for
+the next libtest banner. A failing fixture reproduced this order. All
+17 workflow tests now pass, including rejection of missing banners,
+lost summaries and names in the wrong binary. The six historical jobs,
+four full baseline runs and Linux PowerShell transcripts passed replay.
+Freeze a new candidate revision for W4 before taking the comparison.
+Keep the earlier [warm-up](https://github.com/wjhuang88/talos/actions/runs/53067687158)
+and [cold trial](https://github.com/wjhuang88/talos/actions/runs/53069727047)
+as separate observations regardless of outcome. Their builds and coverage
+requirements are unchanged.

@@ -122,6 +122,7 @@ class ContractTests(unittest.TestCase):
         for binary, names in expected.items():
             source = "unittests src/lib.rs" if binary.startswith("talos_") else f"tests/{binary}.rs"
             lines.append(f"     Running {source} (target/debug/deps/{binary}-1234567890abcdef)")
+            lines.append(f"running {len(names)} tests")
             lines.extend(f"test {name} ... ok" for name in names)
             lines.append(f"test result: ok. {len(names)} passed; 0 failed; 0 ignored; 0 measured; 0 filtered out")
         transcript = "\n".join(lines)
@@ -133,6 +134,7 @@ class ContractTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     native.require_passes(transcript.replace(case, substitute), expected)
         for invalid in ["test result: ok. 0 passed", transcript.replace("talos_memory-", "other-"),
+                        transcript.replace("running 7 tests", ""),
                         transcript.replace("result: ok. 1 passed", "result: ok. 0 passed"),
                         transcript.rsplit("test result:", 1)[0],
                         transcript.replace("test result: ok", "test result: FAILED"),
@@ -140,6 +142,27 @@ class ContractTests(unittest.TestCase):
                         transcript + "\n" + transcript]:
             with self.assertRaises(ValueError):
                 native.require_passes(invalid, expected)
+
+    def test_next_cargo_header_can_precede_the_previous_libtest_summary(self):
+        # Cargo writes headers to stderr. A Windows pipeline or an Actions
+        # log can receive one before it drains the previous process' stdout.
+        lines = [
+            "Running tests/replay.rs (target/debug/deps/replay-1234567890abcdef)",
+            "running 1 test",
+            "test restored ... ok",
+            "Running tests/other.rs (target/debug/deps/other-1234567890abcdef)",
+            "test result: ok. 1 passed; 0 failed; 0 ignored",
+            "running 1 test",
+            "test checked ... ok",
+            "test result: ok. 1 passed; 0 failed; 0 ignored",
+        ]
+        expected = {"replay": ("restored",), "other": ("checked",)}
+        native.require_passes("\n".join(lines), expected)
+        with self.assertRaises(ValueError):
+            native.require_passes("\n".join(lines[:4] + lines[5:]), expected)
+        lines[2], lines[6] = lines[6], lines[2]
+        with self.assertRaises(ValueError):
+            native.require_passes("\n".join(lines), expected)
 
     def test_failed_cargo_cannot_supply_evidence(self):
         result = subprocess.CompletedProcess(["cargo"], 101, stdout="test expected ... ok")
