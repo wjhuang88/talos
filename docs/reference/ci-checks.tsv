@@ -1,0 +1,66 @@
+job	contract	owner	seconds	isolation	review	expires	exit	signature
+governance	Validate project governance	@wjhuang88	68	Repository ownership and evidence checks	policy change	permanent	-	b1289a3dca52046b
+governance	Validate collaboration claims	@wjhuang88	6	Independent collaboration records	policy change	permanent	-	e5e69942b638a082
+governance	Check workflow inventory, routing, reports and release fixtures	@wjhuang88	2	Offline workflow and failure fixtures	policy change	permanent	-	01092753c9de72a6
+governance	Lint changed Actions workflows	@wjhuang88	0	Static Actions syntax before native runs	policy change	permanent	-	8ad8a76288e88b12
+governance	Setup actions	@wjhuang88	4	Runner checkout and selected build inputs	policy change	permanent	-	9469baf66bf635b4
+classify-changes	Classify from trusted target-branch policy	@wjhuang88	0	Trusted target revision selects the route	route change	permanent	-	b18b9bdf5b0d5eb4
+classify-changes	Setup actions	@wjhuang88	6	Runner checkout and selected build inputs	route change	permanent	-	9469baf66bf635b4
+preflight	Diff whitespace validation	@wjhuang88	0	Check changed lines against the base	profile or feature change	permanent	-	81d29d88e1bae5f0
+preflight	Reduced documentation validation	@wjhuang88	2	Site and installer validation on Ubuntu	profile or feature change	permanent	-	5808d0fb4038c036
+preflight	Release preflight	@wjhuang88	2144	Pinned workspace and external consumers	profile or feature change	permanent	-	0aa5d400b4b2203c
+preflight	Runtime local-storage feature validation	@wjhuang88	363	Exclude unified features and verify SDK names	profile or feature change	permanent	-	640e8a3998dab605
+preflight	Pending-store permission-denial regression	@wjhuang88	1	Require uncaptured filesystem denial	profile or feature change	permanent	-	a5bdae7f5e68e76c
+preflight	Real CLI and TUI Auto locale acceptance	@wjhuang88	175	Default CLI in real processes and terminal	profile or feature change	permanent	-	a57d4a0c057a16d1
+preflight	Fetch locked dependencies for offline all-feature audit	@wjhuang88	12	Materialize all optional dependencies offline	profile or feature change	permanent	-	f68309e16f4faf7e
+preflight	Dependency audit parity (offline)	@wjhuang88	264	Compare Unix and PowerShell audit outputs	profile or feature change	permanent	-	62b9dd725924cf1c
+preflight	Setup actions	@wjhuang88	19	Runner checkout and selected build inputs	profile or feature change	permanent	-	7c1e3566e86cb548
+testkit	Test Kit	@wjhuang88	1178	Five standalone release architectures	target list change	permanent	-	5b8c19eb2bde1d2f
+computer-host	Check isolated feature and install the host	@wjhuang88	1382	Platform helper installation and feature boundary	host ABI change	permanent	-	14ad11ea16601285
+computer-host	Provide a disposable Windows test terminal	@wjhuang88	4	Hosted console required for native process test	host ABI change	permanent	-	bfb820872098123f
+computer-host	Build the pinned peer and exercise private no-device sessions	@wjhuang88	72	Pinned peer with local protocol transport	host ABI change	permanent	-	0b21931ac96aa2cd
+computer-host	Check a local 0.2.0 task without desktop access	@wjhuang88	153	Local host sessions without device access	host ABI change	permanent	-	572fa53e6a59a54c
+computer-host	Setup actions	@wjhuang88	38	Runner checkout and selected build inputs	host ABI change	permanent	-	629c11807d13f2ff
+computer-linux	Install Linux target compiler	@wjhuang88	28	Native musl build tools	packaging change	permanent	-	1dbd064e7bef0214
+computer-linux	Verify host diagnostics and a release attachment as data only	@wjhuang88	282	Verify release data against rebuilt host	packaging change	permanent	-	f6fe203d08ddc5ee
+computer-linux	Rebuild the pinned musl helper locally for the GNU consumer	@wjhuang88	51	Pinned static helper for GNU consumer	packaging change	permanent	-	440110f4c44cca12
+computer-linux	Select the local build from GNU and supervise a private no-device session	@wjhuang88	98	GNU selection and private transport	packaging change	permanent	-	ec9f66119427b930
+computer-linux	Check a local 0.2.0 task without desktop access	@wjhuang88	93	Local GNU session without device access	packaging change	permanent	-	a3f1d850d517385d
+computer-linux	Setup actions	@wjhuang88	20	Runner checkout and selected build inputs	packaging change	permanent	-	5793fe4cdcff34f5
+language-consumers	Install GitHub Release languages and verify the host consumers	@wjhuang88	1279	Released language bundles in a clean profile	bundle change	permanent	-	20844c297d598efa
+language-consumers	Setup actions	@wjhuang88	16	Runner checkout and selected build inputs	bundle change	permanent	-	ab75e59658ebbbd8
+macos-desktop	Desktop explicit feature validation	@wjhuang88	578	Native macOS GUI libraries	UI feature change	permanent	-	6926c6e5762d735c
+macos-desktop	Setup actions	@wjhuang88	17	Runner checkout and selected build inputs	UI feature change	permanent	-	5974de84be7ca0ad
+macos-gate	Require all selected workspace, platform and packaging checks	@wjhuang88	1	Aggregate all selected results including skips	route change	permanent	-	d66d8ab2c6d1d39b
+windows-rust	Require both native Windows validation jobs	@wjhuang88	0	Aggregate workspace and desktop failures	route change	permanent	-	2fd625a1367a20d9
+windows-workspace	Record native Git transport executables	@wjhuang88	0	Capture actual runner executable paths	fixture or feature change	permanent	-	225ff0b8d81f0cc9
+windows-workspace	Probe native recovery writable mapping boundary	@wjhuang88	1	Native file mapping behavior	fixture or feature change	permanent	-	9788606c4df6a65f
+windows-workspace	Format	@wjhuang88	10	Native checkout formatting	fixture or feature change	permanent	-	a95e8a3928bf543c
+windows-workspace	Check workspace	@wjhuang88	63	Windows conditional compilation	fixture or feature change	permanent	-	3a596c039efebaf4
+windows-workspace	Clippy workspace	@wjhuang88	36	Windows-only lint paths	fixture or feature change	permanent	-	b20d3696fb9b70e5
+windows-workspace	Native model validation lifecycle tests	@wjhuang88	19	Minimal project-management with serial lifecycle	fixture or feature change	permanent	-	741837cb3ef6da24
+windows-workspace	Structured Git executable and path identity guard tests	@wjhuang88	174	Minimal Git features and executable identity	fixture or feature change	permanent	-	8c2a130d154c5ace
+windows-workspace	Focused PowerShell process, permission, and timeout tests	@wjhuang88	23	Shell-only child environment and process deadlines	fixture or feature change	permanent	-	a32a93719355f9ce
+windows-workspace	Build Windows workspace test binaries	@wjhuang88	481	Compile outside execution timeout	fixture or feature change	permanent	-	53b147e84596b7e0
+windows-workspace	Test workspace	@wjhuang88	1129	Native behavior and isolated full checkpoint	fixture or feature change	permanent	-	7e9960d30581f4cd
+windows-workspace	Native Git coverage and isolated SDK contracts	@wjhuang88	175	Require exact transport names and local-only SDK graph	fixture or feature change	permanent	-	680ea5bb532ed2b5
+windows-workspace	Diagnose concurrent SQLite WAL path spelling	@wjhuang88	3	Concurrent WAL writes may fail independently	fixture or feature change	permanent	-	a9449d956c6b6050
+windows-workspace	Upload SQLite WAL path diagnostic	@wjhuang88	1	Keep both WAL outcomes for diagnosis	fixture or feature change	permanent	-	05e33d8f2609a38e
+windows-workspace	Upload Windows workspace failure logs	@wjhuang88	1	Preserve observed processes on failure	fixture or feature change	permanent	-	1c0518a11b7f6f2e
+windows-workspace	Validate project governance	@wjhuang88	16	Native PowerShell policy parity	fixture or feature change	permanent	-	4e611f5ce4831998
+windows-workspace	Fetch locked dependencies for offline all-feature audit	@wjhuang88	15	Fetch optional dependencies before offline audit	fixture or feature change	permanent	-	beb33b4d98d7155c
+windows-workspace	Native PowerShell dependency audit (offline)	@wjhuang88	4	Real Windows dependency collection	fixture or feature change	permanent	-	ac256264f889ef43
+windows-workspace	Rebuilt CLI mock smoke	@wjhuang88	80	Default Windows CLI process and mock provider	fixture or feature change	permanent	-	239f2dda060add4a
+windows-workspace	Setup actions	@wjhuang88	88	Runner checkout and selected build inputs	fixture or feature change	permanent	-	22ad18089f6ebcc6
+windows-desktop	Desktop explicit feature validation	@wjhuang88	615	Windows UI tests need serial test execution	scheduling or UI change	permanent	-	cd7157125f0d9234
+windows-desktop	Setup actions	@wjhuang88	31	Runner checkout and selected build inputs	scheduling or UI change	permanent	-	c32473aea8489cd3
+linux-desktop	Native display and font development dependencies	@wjhuang88	19	Native GUI and sandbox prerequisites	Linux feature change	permanent	-	74fcc8a8780cb9ef
+linux-desktop	Native Bubblewrap isolation regressions	@wjhuang88	75	Require installed Bubblewrap	Linux feature change	permanent	-	87e2bd6b880a57a0
+linux-desktop	Verify Session exclusion on Linux	@wjhuang88	24	Native Linux lease behavior	Linux feature change	permanent	-	afae0a789f2515fb
+linux-desktop	SDK and storage contracts	@wjhuang88	142	Linux lacks a workspace test transcript	Linux feature change	permanent	-	db89de96e344cd69
+linux-desktop	Desktop explicit feature validation	@wjhuang88	277	Linux Desktop feature and UI tests	Linux feature change	permanent	-	ecab80b81505111e
+linux-desktop	Setup actions	@wjhuang88	13	Runner checkout and selected build inputs	Linux feature change	permanent	-	5974de84be7ca0ad
+remote-governance-reconciliation	Validate open Issue ownership and synchronization comments	@wjhuang88	61	Live Issue to owner reconciliation	owner policy change	permanent	-	807fb1847a1c1c25
+remote-governance-reconciliation	Setup actions	@wjhuang88	2	Runner checkout and selected build inputs	owner policy change	permanent	-	e50051900d6c0602
+windows-installer-fixture	PowerShell installer fixture (offline)	@wjhuang88	2	PowerShell offline installation	installer change	permanent	-	47eb3ffd1a1493bc
+windows-installer-fixture	Setup actions	@wjhuang88	7	Runner checkout and selected build inputs	installer change	permanent	-	e50051900d6c0602

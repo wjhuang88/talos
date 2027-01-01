@@ -133,3 +133,35 @@ restores, release behavior and complete Kit checks. See GitHub's
 and the [cache action inputs](https://github.com/Swatinem/rust-cache/blob/d1527c8f67ef9af357290475d4af4b0fab8f12e0/action.yml).
 The measurement branch alone can prime its own isolated cache. Compare
 unchanged product sources and the same set of jobs before accepting savings.
+
+## W5 checkpoint and W3 recheck
+
+The [inventory](../reference/ci-checks.tsv) registers 65 rows. Both routes
+run its tests in the existing governance job. The [testing guide](../sop/TESTING.md#standalone-checks-and-delivery-acceptance)
+and [iteration closeout](../sop/ITERATION-WORKFLOW.md#completion) require
+review of the assertion, owner, cost and exit decision. Static discovery
+follows local helpers. Review generated commands and job conditions directly.
+Fifteen workflow tests passed, including changes under a script subdirectory,
+Python imports, a helper assigned before invocation, expired checks, duplicate
+or incomplete entries and comment-only edits. The independent reviewer's
+Test Kit mutation against `plugin_testkit_required.sh` first escaped detection.
+After adding a failing fixture and fixing discovery it invalidates only the
+Kit row. A code change to the Computer host script reaches its three callers.
+
+Both untagged locked preflights passed on Linux with Rust 1.99.0, two test
+threads, no incremental compilation and debug data off. The baseline result
+is the retry described above. The standalone SDK command ran all 45 cases.
+Replaying Linux Cargo output through the macOS and Windows selectors checked
+the 20 shared passes, eight Pull cases and checkpoint, plus real isolated
+Runtime and notebook host executions. The full checkpoint used the workspace
+Agent executable, prepared in 0.41 seconds and executed in 14.53 seconds.
+The six historical jobs also passed the stricter summary checks at
+`7a531da12`. These local results do not count as native samples.
+
+First baseline [cold run](https://github.com/wjhuang88/talos/actions/runs/53011211620)
+passed. The earlier [prime](https://github.com/wjhuang88/talos/actions/runs/53011179307/job/164142233278)
+failed on macOS at `language_identity.rs:196`, Swift returned plain text.
+Cause unknown. Keep it outside the cohorts and retain the original assertion.
+The controlled comparison uses the product tree at `a842a3376` on both
+sides. Reconcile #1652 separately before submitting the implementation.
+Next, verify native measurements, exact-head CI and independent review.

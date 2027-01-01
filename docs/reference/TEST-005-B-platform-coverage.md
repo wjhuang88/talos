@@ -1,7 +1,8 @@
 # TEST-005-B native platform coverage
 
 The configuration below maps the 24 [workspace members](../../Cargo.toml) and their declared
-features to native CI jobs as of 2026-12-27. The [#1090 run](https://github.com/wjhuang88/talos/pull/1090)
+features to native CI jobs with the [CI-001 command update](ci-workspace-validation.md).
+The [#1090 run](https://github.com/wjhuang88/talos/pull/1090)
 is historical evidence for that revision. A successful job confirms only the commands and
 assertions selected on that runner.
 
@@ -15,13 +16,13 @@ See [CI routing](../sop/TESTING.md#pull-request-ci-routing) for planned skips an
 
 | Lane | Native coverage and configured commands | Applicability |
 |---|---|---|
-| macOS workspace preflight | On the full route, `./scripts/release_preflight.sh --after-ci-governance` runs workspace formatting, check, Clippy and tests. The job also exercises `talos-runtime --features local-storage`, session permissions, CLI/TUI acceptance and dependency auditing. | Full validation. The reduced route uses Ubuntu for documentation checks. Both routes check workflow inventory and whitespace. |
-| Windows workspace validation | `cargo fmt --all -- --check`; `cargo check --workspace --locked`; `cargo clippy --workspace --locked -- -D warnings`; `cargo test --workspace --locked -- --nocapture`. Adds selected `talos-tools` tests for `project-management` and `git`, Windows PowerShell/process tests, `talos-runtime --features shared-composition`, `talos-mcp` prepared Git pull coverage, and a CLI mock smoke. | Full validation path; omitted for reduced documentation validation. |
+| macOS workspace preflight | On the full route, `./scripts/release_preflight.sh --after-ci-governance` runs workspace formatting, check, Clippy and tests. The job checks SDK names against workspace and isolated `local-storage` results, runs the notebook host, requires a real session permission denial, exercises CLI/TUI processes and audits dependencies. | Full validation. The reduced route uses Ubuntu for documentation checks. Both routes check workflow inventory and whitespace. |
+| Windows workspace validation | `cargo fmt --all -- --check`, `cargo check --workspace --locked`, `cargo clippy --workspace --locked -- -D warnings` and `cargo test --workspace --locked --features talos-runtime/shared-composition --color never -- --nocapture` with the checkpoint rule below. Adds selected `talos-tools` tests for `project-management` and `git`, Windows PowerShell/process tests, eight required Runtime and MCP Pull results in the workspace, and a CLI mock smoke. | Full validation path; omitted for reduced documentation validation. |
 | Linux Desktop explicit feature | Installs display and font libraries and Bubblewrap. Runs `talos-sandbox` tests with `bwrap_installed`, session lease tests, SDK checks and `talos-desktop` Clippy and tests with `desktop-ui`. | Full validation. Limited to the selected packages and features. |
 | macOS Desktop explicit feature | Clippy (`--all-targets`) and tests for `talos-desktop --features desktop-ui`. | Full validation path; omitted for reduced documentation validation. |
 | Windows Desktop explicit feature | Clippy (`--all-targets`) and the complete `talos-desktop --features desktop-ui` suite. The test harness runs cases consecutively with `--test-threads=1`. | Full validation. Tests keep their internal concurrency and deadlines. |
 | Linux language bundle host checks | On 2026-12-30, [the suite](../../scripts/validate_language_plugins.sh) checks the standalone CLI and downloads all 23 pinned language releases into a temporary profile. It exercises CLI queries and TUI highlighting, then [checks Rust and Python](../../scripts/validate_language_consumers.sh) with the guest examples, symbol tools, permission denial and independent session lifetimes. | Full validation only. CI uses the online path. The [local offline check](LANGUAGE-PROVIDER-DISTRIBUTION.md#check-offline-copies) requires the current files. |
-| Named SDK and storage acceptance | [Shared verifier](../../scripts/validate_i334_sdk_acceptance.py) checks named runtime, replay, session and notebook tests, including `local-storage` and the notebook host. | Full route in macOS preflight, Windows workspace and Linux Desktop. |
+| SDK and storage contracts | [Shared verifier](../../scripts/validate_native_contracts.py) requires 20 Session, replay and Memory passes from the workspace or direct Linux tests, plus 25 isolated `local-storage` Runtime and notebook host passes. | Full route in macOS preflight, Windows workspace and Linux Desktop. |
 | Computer host and download | Windows x64 and both Mac architectures install the CLI and exercise a pinned helper without device access. Linux x64 and ARM64 test musl downloads and a locally built helper with a GNU host. | Selected PR paths only. A full workspace run alone does not establish this coverage. |
 | Standalone Plugin Test Kit | [Kit workflow](../../.github/workflows/plugin-testkit.yml) builds and verifies the standalone executable on the five release targets. | Selected PRs after successful governance, or a call from Release. |
 
@@ -84,8 +85,8 @@ target-selected code, not both sides of those conditional branches on one runner
   macOS and Windows workspace commands do not establish that Linux Bubblewrap isolation path.
 - Windows workspace test setup uses the `TALOS_TEST_CHECKPOINT_FIXTURE` selection. When set to
   `full`, it runs `session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor`
-  separately and passes `--skip` for that same test in the workspace run; when `compact`, it does
-  not run the separate full-fixture invocation.
+  separately using workspace libraries. Only after a verified pass can the workspace command
+  skip that exact case. Compact mode requires it in the ordinary workspace results.
 - Normal Windows steps require prior success. The WAL probe follows an attempted workspace
   test even after failure. The failure log upload applies to a failed test step.
 - `cargo fetch --locked` and the dependency audit inspect dependency resolution; fetching optional

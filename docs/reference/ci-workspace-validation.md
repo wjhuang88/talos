@@ -43,8 +43,10 @@ retry can be carried over under new job IDs. Charge their runner time once.
 - `cargo_s` is elapsed time Cargo reports in finished dev/test profiles.
   This includes checks, linking and Cargo preparation, even for a warm launch.
   Cargo rounds long timings. Raw rustc CPU time is unavailable. Each element
-  in `builds` gives the profile and end time. Subtract seconds for approximate
-  start. Use the command order below and the workflow at the reported SHA.
+  in `builds` gives the profile, package counts and end time. Subtract seconds
+  for approximate start. Correlate it with `steps` timestamps and the workflow
+  at the reported SHA. `suites[].artifact` identifies the test executable.
+  A trailing list of unfinished compiles excludes the sample.
 - `test_s` sums the last libtest summary per execution. Child summaries in
   uncaptured output overlap the parent. A list command or custom harness can
   have no summary. Unknown suites have null times. `other_s` includes those
@@ -98,3 +100,49 @@ excluded from paired route comparisons.
 No historical delivery-only check earns a permanent exception. Keep separate
 evidence for different feature graphs, real processes and platform behavior.
 An iteration number in a Rust test identifier remains part of its exact name.
+
+## Reviewing a standalone check
+
+The [inventory](ci-checks.tsv) covers every named step in CI. The checkout,
+toolchain, Python setup and cache actions form one setup row per job. The
+five-target Kit has one reusable workflow row. A row binds a contract to
+its job and command sources. Commands supporting the same assertion share
+the row and its cost. A new independent contract gets its own named step,
+even if its implementation lives in a helper. Do not bury a separate
+delivery check in an existing step.
+
+1. Start with the ordinary native suite. For a proposed exception record
+   the missing evidence, exact assertion, configuration, expected failure
+   and rollback in the owner document. Link a measurement with runner,
+   route, cache state and elapsed seconds. Compare the entire route when
+   work changes jobs. Use a local measurement with its platform stated
+   until comparable CI evidence is available.
+2. Run `python3 -B scripts/validate_ci_checks.py --list` and inspect the
+   diff in every affected caller, including helpers. Update only reviewed
+   rows. Use the exact job ID and step name, responsible GitHub handle,
+   integer seconds, reason for isolation and event requiring another review.
+   Record `permanent` and `-` for a durable contract, or a future UTC
+   `YYYY-MM-DD` and concrete exit condition for a temporary one. The
+   `signature` is the short digest shown by the command.
+3. Run `python3 -B scripts/validate_ci_checks.py` and
+   `python3 -B scripts/test_ci_workflows.py`. The latter runs on both
+   routes before native jobs. Missing, changed, duplicate, stale or expired
+   rows block validation. No check is disabled by expiry. Restore the last
+   reviewed command and row together if a change loses coverage.
+
+Signatures include step bodies, literal paths under `scripts/`, local Python
+imports, `Path.with_name` and literal subprocess arguments. They ignore blank lines and whole-line
+comments. This is a change detector for the repository's current layout.
+Review job-level conditions and dynamically constructed calls manually.
+Use literal paths for new helpers. Extend discovery and a negative fixture
+before introducing a new indirection. Reviewers check the assertion and
+measurement themselves, including the cost of a helper used by several jobs.
+
+Initial whole-second observations come from
+[52982806800](https://github.com/wjhuang88/talos/actions/runs/52982806800/attempts/1),
+[reduced docs](https://github.com/wjhuang88/talos/actions/runs/53007213185) and
+[the Windows failure upload](https://github.com/wjhuang88/talos/actions/runs/52046864537/job/160929187946).
+Use the Actions step timestamps, sum setup actions per runner and take
+the maximum for matrices. The Kit uses the longest job. Zero means both
+timestamps fell within the same second. Migrated rows retain predecessor
+timings for comparison. These figures are review references, not budgets.

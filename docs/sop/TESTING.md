@@ -253,6 +253,22 @@ python3 scripts/test_actions_maintenance.py
 python3 scripts/test_release_artifacts.py
 ```
 
+### Standalone checks and delivery acceptance
+
+Put ordinary regressions in the existing suite. A separate invocation in
+mainline CI needs a specific assertion the suite cannot prove, such as
+an isolated feature graph, real process, platform or timeout boundary.
+Check the exact test identities, outcomes and required output. A successful
+empty filter, a skipped job or a missing transcript cannot replace evidence.
+
+Register each exception in the [CI inventory](../reference/ci-checks.tsv)
+using the [review procedure](../reference/ci-workspace-validation.md#reviewing-a-standalone-check).
+Include nested calls, owner, isolation reason, measured cost and review
+trigger. Temporary checks need an expiry and a disposition at iteration
+closeout. Updating a signature requires checking both the assertions and
+the cost of the affected calls. Run `python3 -B scripts/validate_ci_checks.py`
+before submitting. Expiry blocks both validation routes.
+
 ### Maintenance and publication checks
 
 [Actions Maintenance](../../.github/workflows/actions-maintenance.yml) retains retry archives

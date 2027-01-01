@@ -1,14 +1,17 @@
 """Check the workflow inventory and execute the CI gate with offline inputs."""
+from datetime import date
 from itertools import product
 import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
+from tempfile import TemporaryDirectory
 from textwrap import dedent
 import unittest
 from unittest.mock import patch
 
+import validate_ci_checks as checks
 import validate_native_contracts as native
 
 from stage_release_artifacts import CLI
@@ -18,6 +21,93 @@ WORKFLOWS = ROOT / ".github/workflows"
 CI = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
 JOBS = dict(re.findall(r"^  ([a-z-]+):\n(.*?)(?=^  [a-z-]+:\n|\Z)", CI.split("jobs:\n", 1)[1], re.M | re.S))
 EXPECTED = {"actions-maintenance.yml", "ci.yml", "pages.yml", "plugin-testkit.yml", "release.yml"}
+
+
+class InventoryTests(unittest.TestCase):
+    def test_mainline_inventory(self):
+        checks.check()
+
+    def test_unregistered_nested_and_expired_invocations(self):
+        workflow = """name: CI
+jobs:
+  example:
+    steps:
+      - name: Example
+        run: bash scripts/outer.sh
+"""
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            scripts = root / "scripts"
+            scripts.mkdir()
+            (scripts / "outer.sh").write_text('python3 "$root/scripts/inner.py"')
+            inner = scripts / "inner.py"
+            inner.write_text("def check():\n    import helper\nfiles = ['scripts/unrelated.py']")
+            nested = scripts / "lib"
+            nested.mkdir()
+            (scripts / "helper.py").write_text('import subprocess\nsubprocess.run(["bash", "scripts/lib/probe.sh"])')
+            probe = nested / "probe.sh"
+            probe.write_text("echo ready")
+            unrelated = scripts / "unrelated.py"
+            unrelated.write_text("print(1)")
+            current = checks.inventory(workflow, root)
+            row = dict(job="example", contract="Example", owner="@maintainer", seconds="4",
+                       isolation="independent features", review="fixture changes", expires="2027-02-01",
+                       exit="fold into integration tests", signature=current["example", "Example"])
+            today = date(2027, 1, 1)
+            checks.validate(current, [row], today)
+            unrelated.write_text("print(2)")
+            probe.write_text("# comment only\necho ready\n")
+            self.assertEqual(checks.inventory(workflow, root), current)
+            probe.write_text("cargo test --locked")
+            with self.assertRaises(ValueError):
+                checks.validate(checks.inventory(workflow, root), [row], today)
+            probe.write_text("echo ready")
+            for label in ("Extra", "Example"):
+                with self.assertRaises(ValueError):
+                    checks.validate(current, [row, dict(row, contract=label, signature=None)], today)
+            for field in ("owner", "isolation", "review", "seconds", "exit", "expires"):
+                with self.assertRaises(ValueError):
+                    checks.validate(current, [{**row, field: ""}], today)
+            for value in (dict(exit="TBD"), dict(expires="20270201"), dict(seconds=None),
+                          dict(expires="2027-13-01"), dict(seconds="-2")):
+                with self.assertRaises(ValueError):
+                    checks.validate(current, [{**row, **value}], today)
+            temporary = ("example", "I334 acceptance")
+            with self.assertRaises(ValueError):
+                checks.validate({temporary: row["signature"]},
+                                [dict(row, contract=temporary[1], expires="permanent")], today)
+            with self.assertRaises(ValueError):
+                checks.validate(current, [row], date(2027, 2, 1))
+            with self.assertRaises(ValueError):
+                checks.validate(current, [], today)
+            added = workflow + "      - name: Extra\n        run: cargo test --locked\n"
+            with self.assertRaises(ValueError):
+                checks.validate(checks.inventory(added, root), [row], today)
+            inner.write_text('import subprocess\nsubprocess.run(["cargo", "test", "--locked"])')
+            with self.assertRaises(ValueError):
+                checks.validate(checks.inventory(workflow, root), [row], today)
+            for extra in ("run: cargo test --locked", "uses: example/action@v1"):
+                with self.assertRaises(ValueError):
+                    checks.inventory(workflow + "      - " + extra + "\n", root)
+            (scripts / "outer.sh").write_text(r".\scripts\lib\probe.sh")
+            windows = checks.inventory(workflow, root)
+            probe.write_text("cargo check --locked")
+            self.assertNotEqual(windows, checks.inventory(workflow, root))
+
+    def test_python_helper_path_assigned_before_execution(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            scripts = root / "scripts"
+            scripts.mkdir()
+            helper = scripts / "gate.sh"
+            for path in ('Path(__file__).resolve().with_name("gate.sh")', r'r"scripts\gate.sh"'):
+                (scripts / "run.py").write_text(
+                    f"import subprocess\nfrom pathlib import Path\ngate = {path}\n"
+                    'subprocess.run(["bash", gate], check=True)')
+                helper.write_text("echo start")
+                before = checks.signature("python3 scripts/run.py", root)
+                helper.write_text("cargo test --locked")
+                self.assertNotEqual(before, checks.signature("python3 scripts/run.py", root))
 
 
 class ContractTests(unittest.TestCase):
