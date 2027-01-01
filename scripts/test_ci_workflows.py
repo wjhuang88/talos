@@ -271,10 +271,17 @@ class WorkflowTests(unittest.TestCase):
         for name in ("preflight", "windows-workspace"):
             for key in ("CARGO_PROFILE_DEV_DEBUG", "CARGO_PROFILE_TEST_DEBUG", "CARGO_INCREMENTAL"):
                 self.assertIn(f'{key}: "0"', JOBS[name])
-            self.assertIn("save-if: ${{ github.ref == 'refs/heads/main' && "
-                          "(github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}", JOBS[name])
             self.assertNotIn("DEBUG_ASSERTIONS", JOBS[name])
         self.assertNotIn("CARGO_PROFILE_", (ROOT / "scripts/release_preflight.sh").read_text())
+
+    def test_full_main_runs_can_repopulate_the_same_caches(self):
+        main_only = ("${{ github.ref == 'refs/heads/main' && "
+                     "(github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}")
+        for name in ("preflight", "windows-workspace", "macos-desktop", "windows-desktop",
+                     "linux-desktop", "language-consumers", "computer-host", "computer-linux"):
+            policy = "false" if name.startswith("computer-") else main_only
+            self.assertEqual(re.findall(r"^ +save-if: (.+)$", JOBS[name], re.M), [policy], name)
+        self.assertIn("cache-targets: false", JOBS["language-consumers"])
         kit = (WORKFLOWS / "plugin-testkit.yml").read_text()
         self.assertIn("save-if: ${{ github.event_name != 'pull_request' }}", kit)
         self.assertIn("cargo build --release --locked -p talos-plugin-testkit", kit)

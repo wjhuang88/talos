@@ -307,3 +307,20 @@ the only untimed binaries were list calls and the custom harness. The
 earlier budget results remain unchanged. Preserve failed attempts and
 require the outstanding full paired samples before accepting either
 linker setting.
+
+## Cache recovery and Windows budget checkpoint · 2027-01-02
+
+[The third trial](../reference/ci-workspace-validation.md#macos-linker-trial)
+exposed cold Desktop caches despite exact workspace hits. Main dispatch
+could warm only the workspaces. Allow the same saves as a full push on
+main, including the three Desktop jobs and the registry-only language
+cache. Keep the Computer and Kit policies, branch boundary, tests and
+scheduling unchanged. The new cache fixture failed on macOS Desktop before
+the change and passed after it. All 20 workflow tests, six other fixture
+suites, actionlint and both governance validators passed with the two
+existing Search claim warnings. Review actual restores after warm-up.
+
+The 20-minute Windows test timeout in 53159031174 retained diagnostics.
+The baseline also reports the last slow-test notice on successful jobs.
+Keep both deadlines and require a further successful cold pair on the same
+revision. Continue to report failed and incomplete attempts.

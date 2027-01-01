@@ -757,3 +757,29 @@ four-thread runs of its review suite passed on the original Linux binary.
 failed the same case with identical test source at a different assertion,
 `review_tests.rs:302` (`Error::Profile` expected, actual result unknown).
 Preserve the original test, policy and concurrency.
+
+[53159031174](https://github.com/wjhuang88/talos/actions/runs/53159031174/job/164616226931)
+hit the 20-minute Windows test deadline. The ordinary Tools binary
+started 851 s into the step, leaving 349 s. Its PowerShell native
+pipeline printed a 60 s notice 323 s later. All three successful cold
+baselines also printed that notice. They entered Tools at 749, 715
+and 780 s, spent 338, 272 and 335 s there and still needed 31–36 s
+after Tools. The [process log](https://github.com/wjhuang88/talos/actions/runs/53159031174/artifacts/18411751096)
+last sampled four Tools processes and two powershell.exe processes
+at 16:14:11 UTC. There was no parent result. This shows budget pressure
+without establishing a hung process. The WAL probe and both uploads
+succeeded. Native Git verification, SDK, audit and CLI smoke did not run.
+
+All three exact-hit pairs for the two workspace jobs lacked Desktop
+caches on macOS and Linux. Compare the [macOS](https://github.com/wjhuang88/talos/actions/runs/53145012489/job/164571902573)
+and [Linux](https://github.com/wjhuang88/talos/actions/runs/53145012489/job/164571902617)
+jobs to the [earlier hits](https://github.com/wjhuang88/talos/actions/runs/53135229437).
+Windows Desktop still hit. On these pairs macOS Desktop rose from the
+baseline median of 133 s to 491 s and Linux from 220 s to 570 s.
+All jobs outside the two workspaces together rose from 1,681 s to
+2,197 s. Include every job in the runner budget regardless of cache state.
+A count of five available archives at 16:15 UTC included an earlier
+3,247,777,260-byte macOS workspace key. The two trial workspace archives,
+three prior Desktop archives and registry key would total 10,692,207,896
+bytes, leaving about 43 MiB of 10 GiB. This estimate cannot identify an
+eviction reason or predict how long a key will remain available.

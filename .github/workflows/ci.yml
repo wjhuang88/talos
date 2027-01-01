@@ -426,7 +426,7 @@ jobs:
           toolchain: 1.99.0
       - uses: Swatinem/rust-cache@v2
         with:
-          save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
           # Only cache registry inputs. Install fresh release assets in a temporary profile.
           cache-targets: false
           key: registry-only
@@ -450,7 +450,7 @@ jobs:
           toolchain: 1.99.0
       - uses: Swatinem/rust-cache@v2
         with:
-          save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
       - name: Desktop explicit feature validation
         timeout-minutes: 20
         shell: bash
@@ -898,7 +898,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
           key: windows-desktop
 
       - name: Desktop explicit feature validation
@@ -934,7 +934,7 @@ jobs:
           toolchain: 1.99.0
       - uses: Swatinem/rust-cache@v2
         with:
-          save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
       - name: Native display and font development dependencies
         run: |
           sudo apt-get update
