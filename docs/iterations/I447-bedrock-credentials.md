@@ -19,8 +19,8 @@
 | Governance Claim PR | #1639 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer authorized issue intake and preparation of this proposal on 2026-12-31. The maintainer separately authorized parallel activation, governance merge and offline development. #1639 merged at 90e09f9c after CI #6551 and independent review. |
-| Implementation PR | Not started |
-| Last Updated | 2026-12-31 |
+| Implementation PR | #1643 (design and tests only) |
+| Last Updated | 2027-01-01 |
 | Handoff / Release Condition | Activate only on #1639 merge. Close after verified delivery and reconciliation or record an explicit blocker and handoff. |
 
 The #1639 merge activated I447. Runtime changes require design review. No implementation merge or live AWS calls authorized.
@@ -70,3 +70,22 @@ the timing model only. Actual dispatch does not enforce the proposed limits.
 The independent review of the reconstructed candidate identified a Windows
 clock precision issue. The signing tests now use a one-millisecond step on
 both sides of the proposed bounds. This change does not relax any limit.
+
+## Environment signing admission (2027-01-01)
+
+#1643 merged at `495629bde373990063716d296a55d2cd65dc9846` after CI #6571
+attempt 2 and maintainer authorization. It delivered the design and tests.
+The follow-up candidate passes the original absolute deadline through retries
+and checks the signing window after image validation. Independent read-only
+review found no blocker for this environment-only slice. The 60-second
+credential margin remains a test model. Managed B leases, closed C admission,
+trusted profile selection and file rotation remain open under #1638.
+
+Local verification on the follow-up candidate passed 413/413 Provider library
+tests with the lockfile and offline mode. The loopback test
+`post_signing_rejections_never_send_or_schedule_backoff` exercised excessive
+signature age, clock divergence and deadline equality. Each case returned a
+terminal error before HTTP dispatch, with no scheduled backoff. Formatting,
+diff checks and project governance passed. Claim validation reported two
+existing SEARCH warnings. No native Windows or macOS result is claimed for
+this runtime change. No AWS calls were made.

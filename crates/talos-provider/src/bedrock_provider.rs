@@ -304,6 +304,7 @@ impl BedrockProvider {
                     &self.model,
                     payload.clone(),
                     &images,
+                    deadline,
                     #[cfg(test)]
                     self.fixture.as_ref(),
                 )
