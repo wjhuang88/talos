@@ -19,9 +19,9 @@ using the same contract across five package targets.
 | Source Issue | #1650 |
 | Governance Claim PR | #1651 |
 | Authorization Mode | Single-maintainer merge |
-| Authorization Evidence | Maintainer authorized claim merge only after independent review, governance, exact-head CI and resolution of blockers. Implementation requires separate review and decision. |
-| Implementation PR | Not started |
-| Last Updated | 2026-12-31 |
+| Authorization Evidence | Claim #1651 and implementation #1652 approved separately. [Maintainer decision](https://github.com/wjhuang88/talos/pull/1652#issuecomment-8262688054) after independent review and CI. |
+| Implementation PR | #1652 |
+| Last Updated | 2027-01-02 |
 | Handoff / Release Condition | Verify both clients and record platform limits. Coordinate device acceptance with talos-plugins#210. No release. |
 
 ## Acceptance
@@ -52,3 +52,7 @@ Read [I450](../../iterations/I450-computer-visual.md),
 covers the explicit routes and synthetic checks in `5c042f972` and
 `b63b4c0d8`. Keep cross-platform CI, implementation approval and
 coordinated native qualification distinct.
+
+#1652 merged at `79afac936`. The [installed host checkpoint](../../iterations/I450-computer-visual.md#installed-host-checkpoint)
+records the five package pins, Linux x64 refusal results and pending
+operator decisions. Keep #1650 in Review for the remaining client checks.
