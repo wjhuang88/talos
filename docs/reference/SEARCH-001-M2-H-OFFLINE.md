@@ -37,9 +37,13 @@ source passed all 14 tests again.
 ## Evidence limits
 
 The full locked workspace run with wasm,archive was blocked by missing
-cached ahash 0.8.12. The focused crate used its own lockfile. Workspace
-feature wiring, Clippy and exact-head CI remain unverified locally.
+cached ahash 0.8.12. The focused crate used its own lockfile. The focused crate also passed
+Clippy with warnings denied. Full workspace verification used CI.
 No claim that all 39 vectors crossed WASM. Internal counters cannot prove
 system confinement. No syscall audit, credentials, provider traffic or live
 delegation. Production integration, proxy revocation and public ABI remain
 out of scope. M2, #1392 and #624 remain open. Live delegation stays NO-GO.
+
+## Implementation verification
+
+[CI #6572](https://github.com/wjhuang88/talos/actions/runs/52964736509) passed all 17 executed jobs at `738613343f0511b6b956ddc9b817882d0b38266c`. The [Windows workspace log](https://github.com/wjhuang88/talos/actions/runs/52964736509/job/163987278255) confirms all seven I446 bridge tests ran and passed. Independent technical, API and security review found no blockers. Recheck the memory growth error classification when upgrading Wasmtime because it depends on diagnostic text.
