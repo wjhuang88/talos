@@ -141,6 +141,20 @@ class WorkspaceCostTests(unittest.TestCase):
                           ("third", 3), ("fourth", 1), ("fifth", 4)])
         self.assertEqual(report["test_s"], 14.77)
 
+        # A short redirected suite can finish before stderr delivers
+        # even its own Cargo header. Do not shift later times by one.
+        lines = [
+            "running 1 test", finish(1, 0.02), header("late"),
+            header("next"), "running 2 tests", finish(2, 1.4),
+            "Doc-tests crate", "running 1 test", finish(1, 7),
+            "Finished `test` profile [unoptimized] target(s) in 0.35s",
+            header("listed"),
+        ]
+        report = parse_log("\n".join(f"2026-01-01T00:00:00Z {line}" for line in lines))
+        self.assertEqual([(s["binary"], s["seconds"]) for s in report["suites"]],
+                         [("late", 0.02), ("next", 1.4), ("listed", None)])
+        self.assertEqual(report["test_s"], 1.42)
+
     def test_compare_fixed_cohorts_and_hold_inputs_constant(self):
         from compare_workspace_cost import compare
         from verified_pr_ci import NATIVE, PREFLIGHT, SHARED

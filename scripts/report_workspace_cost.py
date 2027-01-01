@@ -30,7 +30,8 @@ def parse_log(log):
     builds, suites = [], []
     cache, restored, start = "unknown", None, None
     image, version, host, rust, fixture = (None,) * 5
-    pending = deque()
+    pending, finished = deque(), deque()
+    summaries = 0
     running = None
     for raw in log.splitlines():
         stamp, _, text = raw.lstrip("\ufeff").partition(" ")
@@ -62,6 +63,8 @@ def parse_log(log):
                                seconds=60 * int(match[2] or 0) + float(match[3])))
             compiling = Counter()
             pending.clear()
+            finished.clear()
+            summaries = 0
             running = None
         elif match := BINARY.fullmatch(text):
             # Cargo's stderr may lead several suites or trail the stdout
@@ -72,19 +75,24 @@ def parse_log(log):
                 pending.append(suite)
         elif text.startswith(("Running ", "##[group]Run ")):
             pending.clear()
+            finished.clear()
+            summaries = 0
             running = None
         elif running is None and (match := re.fullmatch(r"running (\d+) tests?", text)):
             running = int(match[1])
         elif running is not None and (match := SUMMARY.fullmatch(text)):
-            if pending:
-                pending[0]["summaries"] += 1
+            summaries += 1
             # An uncaptured child can emit its own summary or exit without
             # one. Count only the summary covering the outer banner.
             counts = re.findall(r"(\d+) (?:passed|failed|ignored|measured);", text)
             if sum(map(int, counts)) == running:
-                if pending:
-                    pending.popleft()["seconds"] = float(match[1])
+                finished.append((float(match[1]), summaries))
+                summaries = 0
                 running = None
+        # A small suite may finish before its own stderr header arrives.
+        if pending and finished:
+            suite = pending.popleft()
+            suite["seconds"], suite["summaries"] = finished.popleft()
     return dict(image=image, image_version=version, host=host, toolchain=rust, fixture=fixture,
                 cache=cache, restore_s=restored, compiling=sum(packages.values()),
                 distinct=len(packages), workspace_compiles={k: v for k, v in packages.items()

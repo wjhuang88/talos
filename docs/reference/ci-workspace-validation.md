@@ -50,8 +50,9 @@ retry can be carried over under new job IDs. Charge their runner time once.
   and the workflow at the reported SHA. `suites[].artifact` identifies the test executable.
   A trailing list of unfinished compiles excludes the sample.
 - `test_s` sums the parent libtest summary per execution. Pair ordered Cargo
-  headers with summaries matching the outer test count, even when banners
-  precede headers. Child summaries in uncaptured output overlap the parent.
+  headers with summaries matching the outer test count, even when a
+  complete suite precedes its header. Child summaries in uncaptured output
+  overlap the parent.
   When a child has the same count, check the raw log for ambiguity.
   A list command or custom harness can
   have no summary. Unknown suites have null times. `other_s` includes those

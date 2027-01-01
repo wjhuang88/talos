@@ -380,3 +380,14 @@ of a targeted dependency profile in an independent local target directory.
 Preserve pinned inputs, debug assertions, CLI and SDK isolation, test
 concurrency and all timeouts. Keep experimental settings out of the
 implementation until validated.
+
+## Late summary timing replay
+
+A short PowerShell test can finish before Cargo's stderr header reaches
+the log. The ordered acceptance verifier handles this case. An offline
+cost fixture then reproduced a separate error in the reporter. It credited
+the next suite and doctest to the preceding two executables. Queue complete
+parent times as well as headers within the Cargo command. All 11 quality
+tests passed. Replaying all 60 successful native job records through
+`ae84f56ea` preserved every executable, summary count, duration, Cargo and
+parent total. The four comparison results stand.
