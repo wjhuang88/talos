@@ -2,6 +2,7 @@
 """Report native dependency paths and require named SDK and storage passes."""
 import argparse
 from collections import Counter
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -125,6 +126,7 @@ WINDOWS = {
     ),
 }
 CHECKPOINT = "session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor"
+AGENT = {"talos_agent": (CHECKPOINT,)}
 
 
 def require_passes(output, expected):
@@ -132,6 +134,7 @@ def require_passes(output, expected):
     binary = None
     passed = Counter()
     seen = Counter()
+    totals = {}
     for line in output.splitlines():
         line = line.strip()
         if line.startswith(("Running ", "Doc-tests ")):
@@ -148,6 +151,10 @@ def require_passes(output, expected):
         elif binary in expected:
             if line.startswith("test result: FAILED"):
                 raise ValueError(f"Failed test suite: {binary}")
+            # With --nocapture a child harness can also print a summary.
+            # The final summary belongs to the parent.
+            if match := re.match(r"test result: ok\. (\d+) passed; 0 failed;", line):
+                totals[binary] = int(match[1])
             if match := re.fullmatch(r"test ([\w:]+) \.\.\. (.+)", line):
                 if match[1] in expected[binary] and match[2] != "ok":
                     raise ValueError(f"Required test did not pass: {binary}::{match[1]}")
@@ -157,6 +164,8 @@ def require_passes(output, expected):
     if missing:
         raise ValueError(f"Missing or duplicate native passes: {missing}")
     for binary, names in expected.items():
+        if totals.get(binary, 0) < len(names):
+            raise ValueError(f"Missing or incomplete test summary for {binary}")
         print(f"{binary}: {len(names)}/{len(names)} named contracts passed", flush=True)
 
 
@@ -180,7 +189,7 @@ def main():
     sources.add_argument("--checkpoint", type=Path, metavar="CHECKPOINT_LOG")
     args = parser.parse_args()
     if args.checkpoint:
-        require_passes(args.checkpoint.read_text(encoding="utf-8-sig"), {"talos_agent": (CHECKPOINT,)})
+        require_passes(args.checkpoint.read_text(encoding="utf-8-sig"), AGENT)
         return
     for package, feature in (
         ("talos-runtime", None),
@@ -194,12 +203,15 @@ def main():
     sdk = ("talos-runtime", "--features", "local-storage")
     if args.macos:
         workspace, local = args.macos
-        require_passes(workspace.read_text(encoding="utf-8"), STORAGE)
+        require_passes(workspace.read_text(encoding="utf-8"), STORAGE | AGENT)
         require_passes(local.read_text(encoding="utf-8"), {"talos_runtime": TESTS + PROFILE})
         verify((*sdk, "--test", "i421_notebook"), {"i421_notebook": NOTEBOOK})
         return
     if args.windows:
-        require_passes(args.windows.read_text(encoding="utf-8-sig"), STORAGE | WINDOWS)
+        expected = STORAGE | WINDOWS
+        if os.environ.get("TALOS_TEST_CHECKPOINT_FIXTURE") == "compact":
+            expected.update(AGENT)
+        require_passes(args.windows.read_text(encoding="utf-8-sig"), expected)
     else:
         # Linux Desktop and the standalone selector have no workspace transcript.
         verify(("talos-session", "--lib", "--test", "reopen_parallel_tools"),

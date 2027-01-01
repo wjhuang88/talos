@@ -22,8 +22,8 @@ EXPECTED = {"actions-maintenance.yml", "ci.yml", "pages.yml", "plugin-testkit.ym
 
 class ContractTests(unittest.TestCase):
     def test_required_cases_belong_to_their_binary(self):
-        expected = native.STORAGE | native.RUNTIME | native.WINDOWS
-        self.assertEqual([len(names) for names in expected.values()], [7, 3, 10, 15, 10, 4, 4])
+        expected = native.STORAGE | native.RUNTIME | native.WINDOWS | native.AGENT
+        self.assertEqual([len(names) for names in expected.values()], [7, 3, 10, 15, 10, 4, 4, 1])
         lines = []
         for binary, names in expected.items():
             source = "unittests src/lib.rs" if binary.startswith("talos_") else f"tests/{binary}.rs"
@@ -39,6 +39,8 @@ class ContractTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     native.require_passes(transcript.replace(case, substitute), expected)
         for invalid in ["test result: ok. 0 passed", transcript.replace("talos_memory-", "other-"),
+                        transcript.replace("result: ok. 1 passed", "result: ok. 0 passed"),
+                        transcript.rsplit("test result:", 1)[0],
                         transcript.replace("test result: ok", "test result: FAILED"),
                         transcript.replace("tests/i421_notebook.rs", "tests/other.rs"),
                         transcript + "\n" + transcript]:
