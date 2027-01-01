@@ -81,6 +81,56 @@ where
     .await
 }
 
+/// Present one exact review over a dedicated, already authenticated host stream.
+/// The caller must provide an exclusive, non-logging, disposable channel and
+/// authenticate the operator. Never attach shared stdin or a model transport.
+/// The displayed ID prevents stale replies, but is public and proves no identity.
+/// Dropping the future drops the stream. Success is correlation only.
+pub async fn check_git_terminal_response(
+    session: &PermissionSessionState,
+    request: &PermissionRequest<'_>,
+    context: &PermissionContext,
+    review: talos_core::tool::GitCommandReview,
+    deadline: Instant,
+    cancel: &CancellationToken,
+    mut stream: impl tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin,
+) -> Result<(), GrantError> {
+    use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+
+    check_git_response(
+        session,
+        request,
+        context,
+        review,
+        deadline,
+        cancel,
+        |id, text, endpoint| async move {
+            let expected = format!("approve {id}");
+            let display =
+                format!("{text}\nType {expected} to approve once. Any other line denies.\n");
+            stream.write_all(display.as_bytes()).await.ok()?;
+            stream.flush().await.ok()?;
+            if cancel.is_cancelled() || Instant::now() >= deadline {
+                return None;
+            }
+
+            // At most the exact reply plus CRLF. Never trim, retry or forward input.
+            let mut line = Vec::new();
+            let mut reader = BufReader::new(stream.take((expected.len() + 2) as u64));
+            reader.read_until(b'\n', &mut line).await.ok()?;
+            let body = line
+                .strip_suffix(b"\r\n")
+                .or_else(|| line.strip_suffix(b"\n"));
+            if body == Some(expected.as_bytes()) {
+                endpoint.allow_once(id).ok()
+            } else {
+                Some(endpoint.deny())
+            }
+        },
+    )
+    .await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -233,6 +283,110 @@ mod tests {
         )
         .await
         .expect("correlated");
+        assert_eq!(session.grant_count().expect("store"), 0);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn i363_terminal_uses_one_complete_challenge_and_drops_the_stream() {
+        use talos_core::tool::GitCommandReview;
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        let root = std::env::current_dir().expect("cwd");
+        let input = serde_json::json!({"branch":"main"});
+        let mut cmd = std::process::Command::new(root.join("git"));
+        cmd.current_dir(&root).args([
+            "--no-pager",
+            "--literal-pathspecs",
+            "checkout",
+            "main",
+            "--",
+        ]);
+        let make =
+            || GitCommandReview::from_command("GIT_ATTR_GLOBAL", &cmd, &input).expect("review");
+        let template = make();
+        let session = PermissionSessionState::new(PermissionEngine::with_workspace_root(root));
+        let context = PermissionContext::new(
+            PermissionMode::Interactive,
+            InteractionCapability::Available,
+        );
+        let request =
+            PermissionRequest::native(template.tool_name(), template.required_facets(), &input);
+        let mut stale = String::new();
+        for case in [
+            "lf", "crlf", "stale", "partial", "extra", "1", "y", "deny", "closed", "cancel",
+        ] {
+            let (host, peer) = tokio::io::duplex(256);
+            let token = CancellationToken::new();
+            let wait = check_git_terminal_response(
+                &session,
+                &request,
+                &context,
+                make(),
+                Instant::now() + Duration::from_secs(5),
+                &token,
+                host,
+            );
+            let operator = async {
+                let mut peer = BufReader::new(peer);
+                let mut line = String::new();
+                for expected in template.prompt_text().lines() {
+                    line.clear();
+                    peer.read_line(&mut line).await.expect("display");
+                    assert_eq!(line.strip_suffix('\n'), Some(expected));
+                }
+                line.clear();
+                peer.read_line(&mut line).await.expect("challenge");
+                let current = line
+                    .strip_prefix("Type ")
+                    .and_then(|s| s.split_once(" to approve once."))
+                    .expect("instruction")
+                    .0;
+                assert_ne!(current, stale);
+                let reply = match case {
+                    "lf" => format!("{current}\n"),
+                    "crlf" => format!("{current}\r\n"),
+                    "partial" => current.to_owned(),
+                    "extra" => format!("{current} trailing\n"),
+                    "stale" => format!("{stale}\n"),
+                    "closed" => return,
+                    "cancel" => {
+                        token.cancel();
+                        format!("{current}\n")
+                    }
+                    other => format!("{other}\n{current}\n"),
+                };
+                stale = current.to_owned();
+                peer.get_mut()
+                    .write_all(reply.as_bytes())
+                    .await
+                    .expect("response");
+            };
+            let (result, ()) = tokio::join!(wait, operator);
+            assert_eq!(result.is_ok(), matches!(case, "lf" | "crlf"), "{case}");
+        }
+        // Stall the writer before even the first display line can finish.
+        for interrupt in [true, false] {
+            use tokio::io::AsyncReadExt;
+            let (host, mut peer) = tokio::io::duplex(1);
+            let token = CancellationToken::new();
+            let wait = check_git_terminal_response(
+                &session,
+                &request,
+                &context,
+                make(),
+                Instant::now() + Duration::from_secs(5),
+                &token,
+                host,
+            );
+            tokio::pin!(wait);
+            assert!(futures_util::poll!(&mut wait).is_pending());
+            if interrupt {
+                token.cancel();
+            }
+            assert!(wait.await.is_err());
+            let mut fragment = Vec::new();
+            peer.read_to_end(&mut fragment).await.expect("closed");
+            assert_eq!(fragment.len(), 1);
+        }
         assert_eq!(session.grant_count().expect("store"), 0);
     }
 }
