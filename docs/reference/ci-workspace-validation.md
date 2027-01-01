@@ -165,9 +165,12 @@ delivery check in an existing step.
    rows block validation. No check is disabled by expiry. Restore the last
    reviewed command and row together if a change loses coverage.
 
-Signatures include step bodies, literal paths under `scripts/`, local Python
-imports, `Path.with_name` and literal subprocess arguments. They ignore blank lines and whole-line
-comments. This is a change detector for the repository's current layout.
+Signatures include step bodies, literal paths under `scripts/`, Python
+imports in that directory or beside a nested entry point, `Path.with_name`
+and subprocess arguments assembled through simple assignments. The scan
+considers all assignments to a referenced name in the file. It can flag
+extra callers when functions reuse variable names. It ignores blank lines
+and whole-line comments. This is a change detector for the current layout.
 Review job-level conditions and dynamically constructed calls manually.
 Use literal paths for new helpers. Extend discovery and a negative fixture
 before introducing a new indirection. Reviewers check the assertion and

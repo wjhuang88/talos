@@ -5,7 +5,7 @@ import ast
 import csv
 from datetime import date, datetime, timezone
 from hashlib import sha256
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,14 +23,18 @@ def references(name, text):
                 yield from SCRIPT.findall(line.replace("\\", "/"))
         return
     tree = ast.parse(text)
-    bindings = {target.id: node.value for node in ast.walk(tree) if isinstance(node, ast.Assign)
-                for target in node.targets if isinstance(target, ast.Name)}
+    bindings = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    bindings.setdefault(target.id, []).append(node.value)
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 yield alias.name.replace(".", "/") + ".py"
         elif isinstance(node, ast.ImportFrom):
-            base = Path(name).parent if node.level else Path()
+            base = PurePosixPath(name).parent if node.level else PurePosixPath()
             module = base / (node.module or "").replace(".", "/")
             yield f"{module}.py"
             for alias in node.names:
@@ -39,11 +43,15 @@ def references(name, text):
             func = ast.unparse(node.func)
             if func.startswith(("subprocess.", "os.exec")) or func.endswith(".with_name") or func in (
                     "run", "Popen", "check_output", "check_call", "os.system"):
-                values = [node] + [bindings[n.id] for n in ast.walk(node)
-                                   if isinstance(n, ast.Name) and n.id in bindings]
-                for value in values:
-                    for part in ast.walk(value):
-                        if isinstance(part, ast.Constant) and isinstance(part.value, str):
+                # A command can be assembled in stages or extended in place.
+                # Follow each binding once without executing the helper.
+                values, visited = [node], set()
+                while values:
+                    for part in ast.walk(values.pop()):
+                        if isinstance(part, ast.Name) and part.id not in visited:
+                            visited.add(part.id)
+                            values.extend(bindings.get(part.id, ()))
+                        elif isinstance(part, ast.Constant) and isinstance(part.value, str):
                             yield from SCRIPT.findall(part.value.replace("\\", "/"))
 
 
@@ -56,6 +64,9 @@ def signature(block, root):
         sources[name] = "\n".join(line.rstrip() for line in text.splitlines()
                                   if line.strip() and not line.lstrip().startswith("#"))
         children = {ref.rsplit("scripts/", 1)[-1] for ref in references(name, sources[name])}
+        if name.endswith(".py") and "/" in name:
+            # Python resolves bare imports beside the script used as the entry point.
+            children |= {str(PurePosixPath(name).parent / ref) for ref in children if "/" not in ref}
         for child in children - sources.keys() - pending.keys():
             path = root / "scripts" / child
             if path.is_file():

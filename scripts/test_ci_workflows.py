@@ -109,11 +109,25 @@ jobs:
             for path in ('Path(__file__).resolve().with_name("gate.sh")', r'r"scripts\gate.sh"'):
                 (scripts / "run.py").write_text(
                     f"import subprocess\nfrom pathlib import Path\ngate = {path}\n"
-                    'subprocess.run(["bash", gate], check=True)')
+                    'command = ["bash", gate]\ncommand = command + ["--check"]\n'
+                    'subprocess.run(command, check=True)')
                 helper.write_text("echo start")
                 before = checks.signature("python3 scripts/run.py", root)
                 helper.write_text("cargo test --locked")
                 self.assertNotEqual(before, checks.signature("python3 scripts/run.py", root))
+
+    def test_nested_python_entrypoint_uses_its_own_directory(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            nested = root / "scripts/lib"
+            nested.mkdir(parents=True)
+            (nested / "run.py").write_text('import check\ncheck.main()')
+            helper = nested / "check.py"
+            helper.write_text("def main(): pass")
+            command = "python3 scripts/lib/run.py"
+            before = checks.signature(command, root)
+            helper.write_text('def main():\n    import subprocess\n    subprocess.run(["cargo", "test", "--locked"])')
+            self.assertNotEqual(before, checks.signature(command, root))
 
 
 class ContractTests(unittest.TestCase):

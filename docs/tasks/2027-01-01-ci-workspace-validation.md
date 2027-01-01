@@ -406,3 +406,15 @@ passing the setting on all four builds and registering it in the cache key.
 The measurement branch passed all local suites and both validators.
 Compare `502b32c50` to the original baseline under unchanged limits.
 Do not relax a slow or failing Windows process assertion.
+
+## W5 nested command recheck
+
+Two fixtures changed only the contents of a nested helper. The original
+inventory missed a command built from multiple assignments and a sibling
+import from a script subdirectory. Follow the simple assignments once
+per referenced name and include sibling modules in the signature. Keep
+dynamic calls under manual review. Both failing fixtures now pass. All
+22 workflow tests, 11 quality tests, remaining fixture suites, actionlint
+and both governance checks passed with the two existing Search warnings.
+The only inventory signature that changed belonged to the governance
+fixture itself. This changes no native invocation or measurement input.
