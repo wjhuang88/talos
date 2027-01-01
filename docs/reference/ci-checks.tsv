@@ -8,6 +8,7 @@ classify-changes	Classify from trusted target-branch policy	@wjhuang88	0	Trusted
 classify-changes	Setup actions	@wjhuang88	6	Runner checkout and selected build inputs	route change	permanent	-	9469baf66bf635b4
 preflight	Diff whitespace validation	@wjhuang88	0	Check changed lines against the base	profile or feature change	permanent	-	81d29d88e1bae5f0
 preflight	Reduced documentation validation	@wjhuang88	2	Site and installer validation on Ubuntu	profile or feature change	permanent	-	5808d0fb4038c036
+preflight	Configure macOS workspace linker	@wjhuang88	0	Use pinned Mach-O linker through Apple Clang	toolchain or image change	permanent	-	d0b77bafd693090c
 preflight	Release preflight	@wjhuang88	2144	Pinned workspace and external consumers	profile or feature change	permanent	-	0aa5d400b4b2203c
 preflight	Runtime local-storage feature validation	@wjhuang88	363	Exclude unified features and verify SDK names	profile or feature change	permanent	-	b8da4fc41f1d9baa
 preflight	Pending-store permission-denial regression	@wjhuang88	1	Require uncaptured filesystem denial	profile or feature change	permanent	-	a5bdae7f5e68e76c
