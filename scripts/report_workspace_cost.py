@@ -19,7 +19,9 @@ ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
 def seconds(start, end):
     if start and end:
-        return round((datetime.fromisoformat(end) - datetime.fromisoformat(start)).total_seconds(), 3)
+        duration = (datetime.fromisoformat(end) - datetime.fromisoformat(start)).total_seconds()
+        if duration >= 0:
+            return round(duration, 3)
 
 
 def parse_log(log):
@@ -94,8 +96,12 @@ def job_report(job, attempt, read_log, reused=False):
                       for step in job.get("steps", [])],
                queue_s=seconds(job["created_at"], job["started_at"]),
                elapsed_s=seconds(job["started_at"], job["completed_at"]))
-    if reused or job["conclusion"] in ("skipped", "cancelled") or job["run_attempt"] != attempt:
-        row["excluded"] = "skipped, cancelled or reused"
+    if reused or job["run_attempt"] != attempt or job["conclusion"] == "skipped":
+        # Copied results retain old start and end times under a new job ID.
+        row.update(queue_s=None, elapsed_s=None, excluded="skipped or reused")
+        return row
+    if job["conclusion"] == "cancelled":
+        row["excluded"] = "cancelled"
         return row
     log = read_log(job["id"])
     if not log:

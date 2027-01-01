@@ -162,7 +162,12 @@ class WorkspaceCostTests(unittest.TestCase):
         self.assertIn("excluded", job_report(self.job, 1, lambda _: None))
         retry = dict(self.job, run_attempt=2)
         self.assertIn("excluded", job_report(retry, 2, lambda _: "partial"))
-        self.assertIn("excluded", job_report(retry, 2, self.fail, reused=True))
+        copied = dict(retry, created_at="2026-01-01T00:04:00Z")
+        carried = job_report(copied, 2, self.fail, reused=True)
+        self.assertIn("excluded", carried)
+        self.assertIsNone(carried["queue_s"])
+        self.assertIsNone(carried["elapsed_s"])
+        self.assertIsNone(job_report(copied, 2, lambda _: None)["queue_s"])
 
 
 if __name__ == "__main__":
