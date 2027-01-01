@@ -280,3 +280,30 @@ actual processes and all prior coverage on the hosted runner. Reuse
 the same baseline, fresh independent first attempts and unchanged limits.
 Stop if the driver loses coverage. Roll back by restoring the affected
 job's linker setting and inventory to the previous reviewed version.
+
+The [first Apple Silicon setup](https://github.com/wjhuang88/talos/actions/runs/53139552910/job/164554681754)
+exited 134 before any workspace build. The Rust 1.99.0 linker could
+not load `@rpath/libLLVM.dylib`. See [rust-lang/rust#163947](https://github.com/rust-lang/rust/issues/163947)
+and the [later upstream fix](https://github.com/rust-lang/rust/pull/163954).
+At [9a16d2466](https://github.com/wjhuang88/talos/commit/9a16d24669e40f1a316d577d1616349c8ce56afa)
+use the pinned toolchain's [llvm-tools component](https://github.com/rust-lang/rust/blob/b940084d7eb6a299eb4bfeb8e34901bc051e7ac4/src/bootstrap/src/core/build_steps/dist.rs#L2706-L2711).
+Its 26,789,148-byte Apple Silicon xz archive matched the Rust channel
+manifest checksum and contained the library under `lib/rustlib/aarch64-apple-darwin/lib`.
+Include component setup in elapsed and total runner time. Review this
+dependency again on the next toolchain update. Keep this failed warm-up
+separate and use only the corrected revision for the next comparison.
+
+## Timing replay during the macOS trial
+
+The [late Windows header](../reference/ci-workspace-validation.md#coverage-comparison-method)
+led to two CLI results being assigned to the wrong suite in the initial
+offline comparison. Verified both test sources and parent totals. Retain
+all names and the strict native gate. At `e86cdf569` the timing reporter
+pairs ordered headers with parent counts, excluding the custom MCP
+harness and echoed summaries. Its new fixture failed on the older code.
+All 11 CI quality tests, six other fixture suites, actionlint and both
+governance validators passed. Across 44 successful native jobs so far
+the only untimed binaries were list calls and the custom harness. The
+earlier budget results remain unchanged. Preserve failed attempts and
+require the outstanding full paired samples before accepting either
+linker setting.

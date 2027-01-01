@@ -49,8 +49,11 @@ retry can be carried over under new job IDs. Charge their runner time once.
   each summary and the enclosing step boundaries. Correlate with `steps`
   and the workflow at the reported SHA. `suites[].artifact` identifies the test executable.
   A trailing list of unfinished compiles excludes the sample.
-- `test_s` sums the last libtest summary per execution. Child summaries in
-  uncaptured output overlap the parent. A list command or custom harness can
+- `test_s` sums the parent libtest summary per execution. Pair ordered Cargo
+  headers with summaries matching the outer test count, even when banners
+  precede headers. Child summaries in uncaptured output overlap the parent.
+  When a child has the same count, check the raw log for ambiguity.
+  A list command or custom harness can
   have no summary. Unknown suites have null times. `other_s` includes those
   gaps, doctests, audits, process startup and setup. A negative residual
   indicates overlap. Do not use that sample for comparisons.
@@ -215,8 +218,9 @@ The shared assertion does not establish a common cause.
 ## Controlled comparison
 
 Use [baseline e10fbc3d8](https://github.com/wjhuang88/talos/commit/e10fbc3d8aa557012b87fb587899c561fb256397),
-[first candidate 031dd13c1](https://github.com/wjhuang88/talos/commit/031dd13c14d410561247874f5b857f8d6b74bc00)
-and [linker trial 0111f36ac](https://github.com/wjhuang88/talos/commit/0111f36acdbfde11f24ed208959c8a75d1693cf1).
+[first candidate 031dd13c1](https://github.com/wjhuang88/talos/commit/031dd13c14d410561247874f5b857f8d6b74bc00),
+[Windows linker trial 0111f36ac](https://github.com/wjhuang88/talos/commit/0111f36acdbfde11f24ed208959c8a75d1693cf1)
+and [both linkers 9a16d2466](https://github.com/wjhuang88/talos/commit/9a16d24669e40f1a316d577d1616349c8ce56afa).
 All use the product at the claim merge. Compare the same twelve jobs as
 a full main push, including the two prerequisites and aggregate gates.
 The Computer and Kit matrices are PR-only. Check them separately on the
@@ -294,7 +298,10 @@ the workspace command with the Windows checkpoint added back. Exclude
 doctests and check the custom MCP harness via the Cargo exit status. In
 the older macOS logs, match ordered headers to parent summaries with zero
 filtered tests. Stderr can precede the previous stdout summary. On Windows,
-begin each suite at its libtest banner after the Cargo header. The CLI
+begin each suite at its libtest banner. In [164603243797](https://github.com/wjhuang88/talos/actions/runs/53155017975/job/164603243797)
+the `diagnostics_e2e` header follows its eight-test banner and first two
+passes by under 2 ms. Verify both [names in source](https://github.com/wjhuang88/talos/blob/9a16d24669e40f1a316d577d1616349c8ce56afa/crates/talos-cli/tests/diagnostics_e2e.rs#L59-L80)
+and the preceding three-case `copilot_config` summary. The CLI
 mock response can run directly into a test line. Split the known
 ending `without making real API calls.test ` at `test `. CLI listings
 split a config test name from its trailing `ok` in
@@ -306,6 +313,12 @@ solely by the one or two workspace listings and optional dry-run footer.
 Check the parent result and reject any intervening test output.
 Keep the contract verifier strict. Count parent passes separately
 because child processes also print names.
+
+Replaying 44 job transcripts corrected the test and other time columns
+below. The reporter previously lost 6.68 s for the late header above.
+It could also assign a summary reprinted by grep to the last library.
+The two original budget reports were byte-identical after replay.
+All build, elapsed, queue and total runner measurements stayed unchanged.
 
 ### Retained build configurations
 
@@ -458,8 +471,8 @@ cold elapsed times and both route totals passed.
 | cold | macOS elapsed | 2784 (2610–2972) | 2505 (2179–2601) | -10.02% |
 | cold | macOS Cargo | 1868.92 (1776.68–2067.27) | 1622.59 (1307.11–1726.3) | -13.18% |
 | cold | macOS queue | 69 (14–562) | 3 (3–6) | -95.65% |
-| cold | macOS parent tests | 494.72 (425.73–497.15) | 433.71 (425.19–470.69) | -12.33% |
-| cold | macOS other | 407.52 (407.31–420.27) | 440.8 (411.42–446.4) | +8.17% |
+| cold | macOS parent tests | 494.73 (425.73–497.15) | 433.69 (425.18–470.67) | -12.34% |
+| cold | macOS other | 407.52 (407.31–420.26) | 440.82 (411.44–446.41) | +8.17% |
 | cold | macOS compile lines | 1780 | 1651 | -7.25% |
 | cold | Windows elapsed | 3221 (2813–3271) | 2267 (1815–2835) | -29.62% |
 | cold | Windows Cargo | 1908.55 (1622.68–1928.05) | 1203.95 (954.1–1582.97) | -36.92% |
@@ -472,15 +485,15 @@ cold elapsed times and both route totals passed.
 | exact | macOS Cargo | 808.96 (610.69–896.75) | 653.74 (615.39–671.34) | -19.19% |
 | exact | macOS queue | 2 | 2 (2–4) | +0.00% |
 | exact | macOS restore | 67.45 (48.07–101.64) | 50.39 (45.98–59.33) | -25.29% |
-| exact | macOS parent tests | 470.25 (397.95–524.85) | 420.04 (383.59–440.12) | -10.68% |
-| exact | macOS other | 437.76 (362.29–499.34) | 357.25 (326.75–409.09) | -18.39% |
+| exact | macOS parent tests | 470.33 (397.95–524.89) | 420.03 (383.58–440.11) | -10.69% |
+| exact | macOS other | 437.72 (362.29–499.26) | 357.25 (326.76–409.1) | -18.38% |
 | exact | macOS compile lines | 144 | 140 | -2.78% |
 | exact | Windows elapsed | 1974 (1774–2139) | 1925 (1753–2024) | -2.48% |
 | exact | Windows Cargo | 758.72 (663.74–869.39) | 685.81 (581.51–714.82) | -9.61% |
 | exact | Windows queue | 1 (1–2) | 2 | +100.00% |
 | exact | Windows restore | 72.34 (67.6–88.04) | 73.42 (58.29–87.94) | +1.49% |
-| exact | Windows parent tests | 1018.3 (831.12–1029.77) | 1003.82 (977.25–1115.37) | -1.42% |
-| exact | Windows other | 151.8 (124.64–211.54) | 135.52 (120.82–147.43) | -10.72% |
+| exact | Windows parent tests | 1018.3 (831.12–1029.77) | 1003.99 (977.25–1115.37) | -1.41% |
+| exact | Windows other | 151.8 (124.64–211.54) | 135.52 (120.82–147.26) | -10.72% |
 | exact | Windows compile lines | 117 | 82 | -29.91% |
 | exact | route total runner | 5439 (5193–5616) | 5345 (5203–5449) | -1.73% |
 
@@ -600,8 +613,8 @@ all required isolated evidence. Both Windows Agent runs used suffix
 | cold | macOS elapsed | 2784 (2610–2972) | 2281 (1930–2492) | -18.07% |
 | cold | macOS Cargo | 1868.92 (1776.68–2067.27) | 1445.37 (1197.23–1654.81) | -22.66% |
 | cold | macOS queue | 69 (14–562) | 3 (3–57) | -95.65% |
-| cold | macOS parent tests | 494.72 (425.73–497.15) | 392.5 (340.48–400.06) | -20.66% |
-| cold | macOS other | 407.52 (407.31–420.27) | 435.29 (392.23–444.39) | +6.81% |
+| cold | macOS parent tests | 494.73 (425.73–497.15) | 392.48 (340.47–400.05) | -20.67% |
+| cold | macOS other | 407.52 (407.31–420.26) | 435.3 (392.24–444.41) | +6.82% |
 | cold | Windows elapsed | 3221 (2813–3271) | 2279 (2257–2792) | -29.25% |
 | cold | Windows Cargo | 1908.55 (1622.68–1928.05) | 1209.04 (1153.51–1510.25) | -36.65% |
 | cold | Windows queue | 2 (1–63) | 2 | +0.00% |
@@ -612,8 +625,8 @@ all required isolated evidence. Both Windows Agent runs used suffix
 | exact | macOS Cargo | 808.96 (610.69–896.75) | 690.55 (401.58–717.96) | -14.64% |
 | exact | macOS queue | 2 | 2 (2–3) | +0.00% |
 | exact | macOS restore | 67.45 (48.07–101.64) | 55.47 (37.86–77.4) | -17.77% |
-| exact | macOS parent tests | 470.25 (397.95–524.85) | 381.23 (330.26–481.38) | -18.93% |
-| exact | macOS other | 437.76 (362.29–499.34) | 357.36 (337.69–413.26) | -18.37% |
+| exact | macOS parent tests | 470.33 (397.95–524.89) | 381.21 (330.25–481.37) | -18.95% |
+| exact | macOS other | 437.72 (362.29–499.26) | 357.38 (337.7–413.27) | -18.35% |
 | exact | Windows elapsed | 1974 (1774–2139) | 1643 (1515–1680) | -16.77% |
 | exact | Windows Cargo | 758.72 (663.74–869.39) | 548.57 (493.45–562.29) | -27.70% |
 | exact | Windows queue | 1 (1–2) | 1 (1–2) | +0.00% |
@@ -636,3 +649,111 @@ were unchanged. Tools, Plugin, CLI and Agent parent tests took 236, 93,
 across the six pairs. Host speed can affect tests and builds together.
 To revert Windows linking, remove the job's `CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER`
 in a reviewed PR with its workflow test and updated inventory.
+
+### macOS linker trial
+
+The [initial configuration](https://github.com/wjhuang88/talos/actions/runs/53139552910/job/164554681754)
+failed to load LLVM. The [corrected setup](https://github.com/wjhuang88/talos/actions/runs/53140364794/job/164557330376)
+used the matching Rust component. See the [diagnosis and inputs](../tasks/2027-01-01-ci-workspace-validation.md#w4-windows-linker-results-and-macos-trial).
+Both warm-ups also failed Linux language download, first
+[CSS](https://github.com/wjhuang88/talos/actions/runs/53139552910/job/164554681775)
+and then [Go](https://github.com/wjhuang88/talos/actions/runs/53140364794/job/164557330382).
+The same unmodified job passed CSS on the second run. Neither log
+provided an HTTP status. On January 1 at 12:54 UTC, downloading GitHub
+Release assets 955900398 and 955878810 on Linux returned 377,761 and
+390,781 bytes with SHA-256 digests matching the published filenames.
+This later check cannot establish the cause or replace the runner job.
+
+The corrected macOS job took one second to configure the linker and
+saved a 2,493,881,795-byte branch cache in a 67 s post step. Windows
+hit the previous trial's exact key. The two new cache keys and setup
+costs require fresh observations after merge.
+
+The first [cold attempt](https://github.com/wjhuang88/talos/actions/runs/53141348327/job/164560492746)
+returned `Busy` in `withdrawn_and_expired_evidence_allows_only_offline_removal`
+on macOS. [52658861884](https://github.com/wjhuang88/talos/actions/runs/52658861884/job/162962905518)
+reported the same error and case before this work with identical test
+source `cdd289f66`. Ten isolated executions and three four-thread runs
+of all 14 uninstall tests passed on the Linux baseline. Retain the
+[I404 investigation](../iterations/I404-signed-store-locks.md#evidence-before-activation)
+and the original assertions. The failed operation is unknown.
+
+[53146377605](https://github.com/wjhuang88/talos/actions/runs/53146377605/job/164576309649)
+failed the missing-record `Replay` assertion at `review_tests.rs:472`
+already seen in [52335724857](https://github.com/wjhuang88/talos/actions/runs/52335724857/job/161867580590).
+[53147977533](https://github.com/wjhuang88/talos/actions/runs/53147977533/job/164581142965)
+returned `Busy` from the same case without identifying the operation.
+Repeating the ten isolated and three four-thread, seven-case runs on
+the original Linux binary passed. I404's descriptor lifetime evidence
+does not establish either failure's cause. The lock behavior remains
+outside this CI change.
+
+[53151021562](https://github.com/wjhuang88/talos/actions/runs/53151021562/job/164590804323)
+missed the expected grant refusal (`Error::Consent`) at
+`review_tests.rs:163`. [52785223478](https://github.com/wjhuang88/talos/actions/runs/52785223478/job/163385729411)
+had the same test source (`20b9d87000`) and assertion. The returned
+variant is unknown.
+
+On [Windows in the same attempt](https://github.com/wjhuang88/talos/actions/runs/53151021562/job/164590804372)
+the isolated checkpoint passed in 25.55 s. The ordinary Agent suite
+used the same executable (`53817cac2df182f2`), with 810 passes, two
+failures and the checkpoint filtered out. The WAL probe and both uploads
+ran. Both aggregate gates failed. The two affected cases passed together
+ten times on the original Linux workspace executable with two test threads
+(1.46–5.53 s). For controlled replays use its unmodified binary with
+`--exact --nocapture` under GDB. Immediate continuation passed at each
+breakpoint below.
+
+- `session::tests::fixture_persistence_failure_is_observable_in_error`
+  timed out before tool entry at `tests.rs:4864`. A 5.3 s pause at the
+  first `PendingSubmissionStore::recover_running` reproduced that line
+  and `Elapsed(())`. The same delay at `CapturingSequenceModel::stream`
+  passed. The assertion covers startup and admission before the fixture
+  introduces its intended persistence error.
+- `session::tests::checkpoint_acceptance::mem007_actor_compression_keeps_one_durable_source_and_receipt_after_reopen`
+  failed in its restart child at `checkpoint_acceptance_tests.rs:977`,
+  step 2, `mem007-recover-1`. Delivery recorded `history_present=false`,
+  `query_returned=false`, and 1,999,995 µs of its 2 s budget remaining.
+  Follow the child through exec and pause for 10.3 s at the first
+  `History::prepare_until`. This exceeds the separate [10 s preparation
+  budget](https://github.com/wjhuang88/talos/blob/a842a3376c46c390393460bb485178dd6d9bf018/crates/talos-agent/src/checkpoint_history.rs#L539-L556)
+  and reproduced the same absent-history diagnostic and step.
+
+These baseline reproductions demonstrate timing sensitivity. Neither
+the Windows pre-entry delay nor the history preparation outcome was
+logged in enough detail to determine the cause. Keep the assertions,
+test threads and budgets. A search of 60 failed Windows workspace test
+logs from November 15 through December 31, 2026 found neither named
+failure. Eight logs contained `history/checkpoint execution unavailable`,
+including [a different checkpoint case](https://github.com/wjhuang88/talos/actions/runs/46426955195/job/141878301686).
+
+The unmodified [serial Windows Desktop job](https://github.com/wjhuang88/talos/actions/runs/53152244861/job/164594823381)
+passed 130 cases and failed `enabled_auto_allow_once_reports_without_manual_approval`.
+It recorded `auto_decision` at 22.8522 ms and `tool_requested` at
+34.6793 ms. The last stage was `process_started`, with no tool result
+by 15 s. This repeats the [earlier stage](../tasks/2026-12-26-ci-workflow-gates.md#windows-desktop-scheduling-on-2026-12-27)
+under serial scheduling. Keep this failure in the separate Desktop
+investigation under #1543. Exclude this whole run from both cohorts.
+
+In the same run the [Windows workspace](https://github.com/wjhuang88/talos/actions/runs/53152244861/job/164594823444)
+passed its 1,061 s workspace step and all required Git and SDK cases.
+The independent WAL example exited 1. Ten of 48 workers reported SQLite
+code 5 (`SQLITE_BUSY`) at schema creation. On extended paths five workers
+in round 1 took 569 ms each and five in round 3 took 502 ms each against
+the 500 ms retry budget. The WAL upload succeeded. The workspace failure
+upload correctly stayed skipped because the tests passed. Governance
+inside that job, audit and smoke stayed skipped. The Windows gate failed.
+[46426955195](https://github.com/wjhuang88/talos/actions/runs/46426955195/job/141878301686)
+already reported this schema error on extended and ordinary paths with
+the same probe and SQL sources (`ef25af11fa`, `c896100bfb`). Neither
+the timing nor path spelling establishes a common cause. Keep this
+separate gate and its diagnostic upload.
+
+The next [macOS cold preflight](https://github.com/wjhuang88/talos/actions/runs/53155151854/job/164603953891)
+returned `Busy` in `only_an_independently_pinned_current_initial_policy_can_open_a_challenge`.
+The error lacks the failing operation. Ten isolated runs and all three
+four-thread runs of its review suite passed on the original Linux binary.
+[51820443921](https://github.com/wjhuang88/talos/actions/runs/51820443921/job/160207331749)
+failed the same case with identical test source at a different assertion,
+`review_tests.rs:302` (`Error::Profile` expected, actual result unknown).
+Preserve the original test, policy and concurrency.
