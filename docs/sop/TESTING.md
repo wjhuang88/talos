@@ -240,7 +240,8 @@ validation. Release can reuse only full PR evidence.
 To verify the merged tree or repopulate workspace caches after a profile or
 lockfile change, use `gh workflow run ci.yml --ref main` with authorization
 for a full run. Manual validation always selects the full push job set and
-full checkpoint. It uses the same prerequisites and a separate concurrency
+full checkpoint. It runs actionlint without a diff when the event lacks a
+base. It uses the same prerequisites and a separate concurrency
 group, so it cannot cancel a push. Only successful workspace jobs on main
 can save caches during dispatch. The PR-only Computer and Kit matrices stay
 on their existing routes. Manual results cannot authorize evidence reuse

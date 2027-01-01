@@ -250,6 +250,8 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("\n  workflow_dispatch:\n", CI.split("concurrency:", 1)[0])
         self.assertIn("group: ci-${{ github.event_name }}-${{ github.ref }}", CI)
         self.assertIn("cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}", CI)
+        self.assertIn('if [[ -n "$BASE" ]] && git diff --quiet "$BASE...HEAD" -- .github/workflows;',
+                      JOBS["governance"])
         classifier = dedent(JOBS["classify-changes"].split("        run: |\n")[1])
         with TemporaryDirectory() as folder:
             output = Path(folder) / "classification"

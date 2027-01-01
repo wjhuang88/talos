@@ -49,7 +49,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -euo pipefail
-          if git diff --quiet "$BASE...HEAD" -- .github/workflows; then exit 0; fi
+          if [[ -n "$BASE" ]] && git diff --quiet "$BASE...HEAD" -- .github/workflows; then exit 0; fi
           archive="$RUNNER_TEMP/actionlint.tar.gz"
           curl --fail --silent --show-error --location --proto '=https' --max-time 45 --retry 2 \
             https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o "$archive"
