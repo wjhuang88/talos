@@ -1,10 +1,10 @@
 # CI-001 workspace validation
 
-Status: In Progress / Claimed
+Status: Review / Claimed
 
 This task owns only [W1–W6](../backlog/active/CI-001-ci-reliability-follow-up.md#workspace-validation-work-items)
 under [#1543](https://github.com/wjhuang88/talos/issues/1543). The umbrella stays open.
-The proposed assignment and activation take effect only on main.
+The assignment and activation took effect in #1656 at `a842a3376`.
 
 ## Selection and limits
 
@@ -65,7 +65,7 @@ next check and recovery command. No pass by timeout or missing data.
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Sole maintainer authorized #1543 W1–W6 PRs and merges after independent Agent review and passing exact-head checks. Only the shared maintainer identity is available. |
 | Implementation PR | Not started |
-| Last Updated | 2027-01-01 |
+| Last Updated | 2027-01-02 |
 | Handoff / Release Condition | Verify W1–W6 or document remaining measurements and the exact resume gate. |
 
 ## W1 and W2 checkpoint · 2027-01-01
@@ -434,3 +434,76 @@ Agent executable and one successful checkpoint. Only that test was
 removed from the second command. The remaining workspace, all 45 SDK
 contracts and eight Pull checks passed. Windows native CI and the exact
 implementation candidate remain separate gates.
+
+## W4 decision and W6 entry · 2027-01-02
+
+The [fifth comparison](../reference/ci-workspace-validation.md#accepted-comparison)
+returned zero for the first three comparable paired successes per cache
+class. Both platforms kept the same test identities and dependencies.
+Across the six pairs all 18 Desktop jobs reported exact cache hits.
+Keep the five excluded failures visible. The failures have prior
+occurrences. The native causes of the lock and timing symptoms remain
+unconfirmed. Preserve Desktop scheduling and its [separate follow-up](../backlog/active/CI-001-ci-reliability-follow-up.md).
+
+| Median change | macOS | Windows | Whole route |
+|---|---|---|---|
+| Exact Cargo | -24.25% | -22.15% | — |
+| Exact elapsed | -22.91% | -16.31% | -13.02% |
+| Cold elapsed | -16.27% | -25.64% | -17.76% |
+
+Adopt the measured workspace settings. Keep missing LLVM support fatal
+on the full macOS route. The Windows-only flags leave Test Kit's existing
+static CRT flag unchanged. Three new or extended workflow tests failed
+on the pre-adoption configuration. The initial isolation fixture also
+rejected Kit's existing setting. Check for the specific PDB flag and
+retain a positive Kit assertion. All 24 workflow tests passed. The
+[inventory](../reference/ci-checks.tsv) now has 66 contracts. Refresh
+costs for 26 steps from measured runs. The test commands, selector,
+preflight and Kit workflow match `502b32c50`. Keep the production
+triggers, manual classifier, cache write boundary and actionlint check.
+Neither measurement branch is a merge candidate.
+
+## Implementation checks
+
+Use [main 53129369193](https://github.com/wjhuang88/talos/actions/runs/53129369193)
+at `4eed5e9ea` for a second coverage comparison. Its product sources
+match this implementation (`crates` tree `bb91df294a44`). Since the
+controlled comparison, #1652 and #1655 added seven macOS and six Windows
+cases. The [old macOS](https://github.com/wjhuang88/talos/actions/runs/53129369193/job/164523106392)
+and [old Windows](https://github.com/wjhuang88/talos/actions/runs/53129369193/job/164523106448)
+jobs passed 6,666 and 6,455 parent cases respectively. Neither platform
+lost a name. Check the two Pull executables separately from Cargo's
+listing-only headers in the old Windows Git step. All named contracts
+and five dependency reports per platform were present. This single cold
+push is outside the performance cohorts.
+
+With the workflow and scripts at `bb2c6616d`, the local Linux
+`./scripts/release_preflight.sh` passed on Rust 1.99.0. This included
+locked workspace check, Clippy, tests, SDK and SQLite consumers. Use
+the same two test threads, six build workers, separate target directory
+and debug data off as above. The seven CI suites passed (24 workflow,
+11 quality, 19 classifier, 4 verified PR, 5 governance document, 5
+maintenance and 4 release tests). The six remote owner fixtures,
+actionlint, inventory, project and claim validators passed with two
+existing Search claim warnings. A fresh comparison of all twelve
+qualifying runs reproduced the eight budget results. The classifier
+selected full validation, full checkpoint, Kit and Computer.
+
+Submit one stable candidate from `fix/ci001-workspace-validation`.
+Require the exact PR head, both governance checks, both PR matrices,
+independent Agent review and the
+authorized maintainer decision. Record the actual implementation PR
+in the separate closure. Keep W1–W6 in Review until then.
+
+For W6, list main runs in creation order after the merge with
+`gh run list -w ci.yml --branch main`. Check the push and the first five
+eligible full runs per platform, using `gh workflow run ci.yml --ref main`
+individually if needed. Run `python3 -B scripts/report_workspace_cost.py`
+with those IDs. Keep automatic and manual traffic, cache populations,
+hits, failures and retries separate. Inspect failed attempts too. Verify
+the assertions and exact source of every counted job. Recheck the W1
+limits on comparable medians. Distinguish the updated main tree from the
+controlled product tree. If evidence is missing, @wjhuang88 retains
+Review and checks the outstanding runs on 2027-01-03. Restore any lost
+gate immediately. A sustained budget miss requires a reviewed correction
+with owner and date or a revert.
