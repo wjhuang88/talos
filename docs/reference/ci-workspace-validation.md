@@ -5,6 +5,13 @@ Windows workspace jobs and the Linux SDK consumer. The [platform map](TEST-005-B
 covers the other jobs. Keep [CI routing](../sop/TESTING.md#pull-request-ci-routing),
 both aggregate checks and release eligibility unchanged.
 
+The [accepted comparison](#accepted-comparison) reduced median exact-hit
+elapsed time by 22.91% on macOS and 16.31% on Windows. Cargo invocations
+with a finished profile fell from 21 to 16 and 27 to 18 respectively.
+See the [coverage map](#initial-coverage-review) for the regressions that
+now share an execution and the contracts that still require isolation.
+Use the [inventory procedure](#reviewing-a-standalone-check) when updating CI.
+
 ## Reproduce a measurement
 
 From the checkout with authenticated read access to Actions, run the following.
@@ -182,8 +189,12 @@ Initial whole-second observations come from
 [the Windows failure upload](https://github.com/wjhuang88/talos/actions/runs/52046864537/job/160929187946).
 Use the Actions step timestamps, sum setup actions per runner and take
 the maximum for matrices. The Kit uses the longest job. Zero means both
-timestamps fell within the same second. Migrated rows retain predecessor
-timings for comparison. These figures are review references, not budgets.
+timestamps fell within the same second. Full native steps with measured
+results use the [fifth trial's](#accepted-comparison) three exact-hit
+medians. Linux SDK uses the six successful runs rounded up to a whole
+second. Keep setup, conditional uploads and other initial observations
+separate. These figures inform review. The budgets apply to job and
+route medians.
 
 ## Historical reliability window
 
@@ -1069,3 +1080,147 @@ the implementation. The successful path retains the same checks. Keep
 the first three qualifying pairs of each class, all failures and the
 [prime](https://github.com/wjhuang88/talos/actions/runs/53209302000)
 as a separate observation.
+
+[53209336159](https://github.com/wjhuang88/talos/actions/runs/53209336159/job/164775256881)
+failed on macOS. The quorum test now failed its `Error::Consent`
+assertion at line 163, also seen in
+[52785223478](https://github.com/wjhuang88/talos/actions/runs/52785223478/job/163385729411).
+In the [baseline contention experiment](#windows-pdb-trial),
+stop at the ninth call to `exclusive_lock` instead. Holding the test
+directory's lock reproduced that assertion. Releasing it before the call
+passed. The macOS log does not show which error was returned. Keep the
+failed attempt. [Windows](https://github.com/wjhuang88/talos/actions/runs/53209336159/job/164775256845)
+passed in 2,191 s with a 26.30 s Plugin suite. Like the preceding trial,
+the cold job had one `curve25519-dalek` compile line during check and one
+during prebuild. The standalone CLI emitted none. Exclude the whole pair.
+
+Priming run 53209302000 passed. The Windows post step took 173 s
+and populated a 2,256,828,500-byte archive. macOS restored an exact hit.
+The full native name comparisons and Linux SDK checks passed. Windows
+used `6de1e469b9ea5a66` for both Agent commands. Start measuring the
+exact-hit cohort only after this cache write.
+
+[53214215015](https://github.com/wjhuang88/talos/actions/runs/53214215015/job/164790712424)
+failed the macOS partial-record `Error::Profile` assertion at
+`review_tests.rs:474`. [53005254397](https://github.com/wjhuang88/talos/actions/runs/53005254397/job/164122751211)
+and [51379463787 attempt 2](https://github.com/wjhuang88/talos/actions/runs/51379463787/job/159075543127)
+had the same assertion. The sixth `exclusive_lock` call on the unmodified
+Linux test reproduced line 474 with the fixture lock held. Releasing
+it passed. This is a possible failure mode. The native error is unknown.
+Both excluded cold attempts retained all 6,449 Windows parent passes and
+the original Windows test names.
+
+[53218641142](https://github.com/wjhuang88/talos/actions/runs/53218641142/job/164804608123)
+returned `Busy` on macOS from the same uninstall cancellation test as
+[50100011404](https://github.com/wjhuang88/talos/actions/runs/50100011404/job/154471513941).
+It did not identify the failing operation. The 1,285 s Windows
+result with both workspace caches restored exactly remains excluded.
+
+[53224112583](https://github.com/wjhuang88/talos/actions/runs/53224112583/job/164822368707)
+repeated the Windows Desktop Auto timeout at `auto_tests.rs:244`.
+130 passed. The remaining case logged the decision at 31.1131 ms and
+tool request at 44.5352 ms. The native stage was `process_started`
+at 15 s with no tool result. [53152244861](https://github.com/wjhuang88/talos/actions/runs/53152244861/job/164594823381)
+and [52046864537](https://github.com/wjhuang88/talos/actions/runs/52046864537/job/160929187965)
+stopped at the same stage. Retain this excluded run for #1543.
+
+[53224975541](https://github.com/wjhuang88/talos/actions/runs/53224975541/job/164825315431)
+again reported Swift as `PlainText` at `language_identity.rs:196` on macOS
+as in the [baseline prime](https://github.com/wjhuang88/talos/actions/runs/53011179307/job/164142233278).
+Exclude this exact-hit run, including its 1,977 s Windows result.
+
+[Windows on 53225049639](https://github.com/wjhuang88/talos/actions/runs/53225049639/job/164825422127)
+emitted the Git initialization notice immediately after the complete
+`test splash::tests::gradient_matches_row_count ... ok` result at
+01:26:15.7634491 UTC. For this identity comparison only, separate the
+exact Git message at that boundary. The TUI parent passed all 747 cases
+with zero filtered. Leave the production contract matcher unchanged.
+
+### Accepted comparison
+
+The [fifth candidate](https://github.com/wjhuang88/talos/commit/502b32c50e5578392af6a3d73a87a233222d657b)
+passed all eight frozen limits against [the baseline](#controlled-comparison).
+The first three successful cold pairs took six attempts and the first
+three exact hits took five. Retain the five failed routes and separate
+prime above. All 18 Desktop cache restores in the six qualifying routes
+were exact. Do not infer higher reliability or an isolated linker effect
+from these small samples.
+
+Each platform cell gives queue, restore, Cargo and elapsed seconds followed
+by compile lines. The final column sums all twelve jobs, excluding queue.
+
+| Revision | Cache | Run | macOS | Windows | Runner s |
+|---|---|---|---|---|---|
+| curve | exact | [53215030618](https://github.com/wjhuang88/talos/actions/runs/53215030618) | 3 / 58 / 728 / 1604 / 140 | 2 / 67 / 597 / 1652 / 82 | 4847 |
+| curve | cold | [53218978162](https://github.com/wjhuang88/talos/actions/runs/53218978162) | 10 / 0 / 1685 / 2486 / 1651 | 2 / 0 / 1156 / 2274 / 1243 | 6857 |
+| curve | exact | [53221439932](https://github.com/wjhuang88/talos/actions/runs/53221439932) | 2 / 41 / 441 / 1152 / 140 | 2 / 68 / 591 / 1675 / 82 | 4291 |
+| curve | cold | [53225049639](https://github.com/wjhuang88/talos/actions/runs/53225049639) | 2 / 0 / 1355 / 2147 / 1651 | 2 / 0 / 1471 / 2624 / 1243 | 6412 |
+| curve | exact | [53228996421](https://github.com/wjhuang88/talos/actions/runs/53228996421) | 5 / 56 / 613 / 1423 / 140 | 2 / 49 / 401 / 1254 / 82 | 4731 |
+| curve | cold | [53230321552](https://github.com/wjhuang88/talos/actions/runs/53230321552) | 3 / 0 / 1505 / 2331 / 1651 | 3 / 0 / 1357 / 2395 / 1243 | 6161 |
+
+| Cache | Measurement | Baseline | Windows dependency profile | Change |
+|---|---|---|---|---|
+| cold | macOS elapsed | 2784 (2610–2972) | 2331 (2147–2486) | -16.27% |
+| cold | macOS Cargo | 1868.92 (1776.68–2067.27) | 1505.04 (1354.67–1684.54) | -19.47% |
+| cold | macOS queue | 69 (14–562) | 3 (2–10) | -95.65% |
+| cold | macOS parent tests | 494.73 (425.73–497.15) | 425.1 (407.11–469.22) | -14.07% |
+| cold | macOS other | 407.52 (407.31–420.26) | 385.04 (332.07–400.78) | -5.52% |
+| cold | Windows elapsed | 3221 (2813–3271) | 2395 (2274–2624) | -25.64% |
+| cold | Windows Cargo | 1908.55 (1622.68–1928.05) | 1356.78 (1155.83–1471.41) | -28.91% |
+| cold | Windows queue | 2 (1–63) | 2 (2–3) | +0.00% |
+| cold | Windows parent tests | 1168.35 (1070.04–1205.59) | 990.59 (906.51–1024.95) | -15.21% |
+| cold | Windows other | 137.17 (120.07–143.81) | 127.26 (127.25–131.37) | -7.22% |
+| cold | route total runner | 7797 (7353–9322) | 6412 (6161–6857) | -17.76% |
+| exact | macOS elapsed | 1846 (1419–1961) | 1423 (1152–1604) | -22.91% |
+| exact | macOS Cargo | 808.96 (610.69–896.75) | 612.79 (441.17–728.22) | -24.25% |
+| exact | macOS queue | 2 | 3 (2–5) | +50.00% |
+| exact | macOS restore | 67.45 (48.07–101.64) | 55.82 (41.09–57.55) | -17.25% |
+| exact | macOS parent tests | 470.33 (397.95–524.89) | 403.18 (336.14–440.34) | -14.28% |
+| exact | macOS other | 437.72 (362.29–499.26) | 351.21 (333.59–377.89) | -19.76% |
+| exact | Windows elapsed | 1974 (1774–2139) | 1652 (1254–1675) | -16.31% |
+| exact | Windows Cargo | 758.72 (663.74–869.39) | 590.67 (400.87–597.28) | -22.15% |
+| exact | Windows queue | 1 (1–2) | 2 | +100.00% |
+| exact | Windows restore | 72.34 (67.6–88.04) | 66.52 (48.94–67.94) | -8.05% |
+| exact | Windows parent tests | 1018.3 (831.12–1029.77) | 866.78 (711.53–890.62) | -14.88% |
+| exact | Windows other | 151.8 (124.64–211.54) | 121.42 (92.66–125.77) | -20.01% |
+| exact | route total runner | 5439 (5193–5616) | 4731 (4291–4847) | -13.02% |
+
+For each stage compare median elapsed / Cargo seconds. The final five
+rows give parent test execution seconds for the slowest Windows libraries
+or binaries, with ranges. The Linux SDK step took 41.5 s (32–51) over
+these six pairs, against 50.5 s (37–182) in the baseline.
+
+| Stage or Windows executable | Cold baseline | Cold candidate | Hit baseline | Hit candidate |
+|---|---|---|---|---|
+| macOS Preflight | 1957 / 1412 | 1683 / 1209 | 1032 / 525 | 929 / 476 |
+| macOS Local storage and named SDK | 419 / 381 | 236 / 204 | 182 / 141 | 103 / 74 |
+| macOS Denial | 0 / 0 | 2 / 1 | 1 / 0 | 1 / 1 |
+| macOS CLI | 161 / 110 | 107 / 67 | 128 / 80 | 100 / 59 |
+| Windows Check and Clippy | 451 / 443 | 419 / 416 | 94 / 91 | 87 / 85 |
+| Windows Tools selections and former Pull | 558 / 498 | 262 / 223 | 176 / 125 | 96 / 59 |
+| Windows Prebuild | 643 / 640 | 428 / 427 | 389 / 386 | 302 / 300 |
+| Windows Workspace including checkpoint | 1123 / 19 | 962 / 16 | 968 / 16 | 842 / 13 |
+| Windows Named verification | 222 / 166 | 180 / 140 | 135 / 79 | 88 / 48 |
+| Windows WAL probe | 2 / 1 | 21 / 20 | 2 / 1 | 15 / 13 |
+| Windows Default CLI | 135 / 132 | 121 / 118 | 63 / 62 | 68 / 66 |
+| talos_tools | 335 (272–338) | 282 (244–333) | 243 (202–281) | 273 (189–275) |
+| talos_plugin | 125 (115–126) | 24 (23–28) | 110 (81–111) | 22 (19–23) |
+| talos | 79 (78–80) | 57 (51–57) | 70 (53–72) | 46 (40–49) |
+| talos_agent | 75 (71–81) | 77 (72–95) | 73 (62–74) | 68 (59–69) |
+| talos_session | 55 (50–62) | 52 (46–79) | 45 (42–57) | 43 (43–46) |
+
+All six pairs matched the [original coverage](#coverage-comparison-method).
+The two Windows Agent invocations shared `6de1e469b9ea5a66`. The isolated
+Git selections still exercise minimal features and serial processes.
+Plugin fell from 110 to 22 s on hits. Tools rose from 243 to 273 s
+and the WAL step from 2 to 15 s. Keep the original assertions and
+failure uploads. In particular, a passing workspace cannot replace
+the independent concurrent WAL check.
+
+For a regression, compare against the [pre-change workflow](https://github.com/wjhuang88/talos/blob/a842a3376c46c390393460bb485178dd6d9bf018/.github/workflows/ci.yml)
+and restore the affected contract and inventory together. To isolate
+cost regressions, first remove the Windows package override from the
+four commands, environment and cache input together. The Windows PDB
+flag and linker, and the macOS linker step and LLVM component can also
+be reverted independently in a reviewed change. Repeat the relevant
+native gates after each reviewed change.

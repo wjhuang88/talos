@@ -17,7 +17,7 @@ See [CI routing](../sop/TESTING.md#pull-request-ci-routing) for planned skips an
 | Lane | Native coverage and configured commands | Applicability |
 |---|---|---|
 | macOS workspace preflight | On the full route, `./scripts/release_preflight.sh --after-ci-governance` runs workspace formatting, check, Clippy and tests. The job checks SDK names against workspace and isolated `local-storage` results, runs the notebook host, requires a real session permission denial, exercises CLI/TUI processes and audits dependencies. | Full validation. The reduced route uses Ubuntu for documentation checks. Both routes check workflow inventory and whitespace. |
-| Windows workspace validation | `cargo fmt --all -- --check`, `cargo check --workspace --locked`, `cargo clippy --workspace --locked -- -D warnings` and `cargo test --workspace --locked --features talos-runtime/shared-composition --color never -- --nocapture` with the checkpoint rule below. Adds selected `talos-tools` tests for `project-management` and `git`, Windows PowerShell/process tests, eight required Runtime and MCP Pull results in the workspace, and a CLI mock smoke. | Full validation path; omitted for reduced documentation validation. |
+| Windows workspace validation | `cargo fmt --all -- --check`, `cargo check --workspace --locked`, `cargo clippy --workspace --locked -- -D warnings` and `cargo test --workspace --locked --features talos-runtime/shared-composition --config $env:TALOS_WINDOWS_CARGO_CONFIG --color never -- --nocapture` with the checkpoint rule below. Adds selected `talos-tools` tests for `project-management` and `git`, Windows PowerShell/process tests, eight required Runtime and MCP Pull results in the workspace, and a CLI mock smoke. | Full validation path; omitted for reduced documentation validation. |
 | Linux Desktop explicit feature | Installs display and font libraries and Bubblewrap. Runs `talos-sandbox` tests with `bwrap_installed`, session lease tests, SDK checks and `talos-desktop` Clippy and tests with `desktop-ui`. | Full validation. Limited to the selected packages and features. |
 | macOS Desktop explicit feature | Clippy (`--all-targets`) and tests for `talos-desktop --features desktop-ui`. | Full validation path; omitted for reduced documentation validation. |
 | Windows Desktop explicit feature | Clippy (`--all-targets`) and the complete `talos-desktop --features desktop-ui` suite. The test harness runs cases consecutively with `--test-threads=1`. | Full validation. Tests keep their internal concurrency and deadlines. |
@@ -83,6 +83,13 @@ target-selected code, not both sides of those conditional branches on one runner
   `desktop-ui`; they do not enable `visual-test`.
 - `bwrap_installed` is exercised only in the Linux Desktop lane, after Bubblewrap is installed. The
   macOS and Windows workspace commands do not establish that Linux Bubblewrap isolation path.
+- Both workspace jobs disable incremental builds and dev/test debug
+  information. macOS uses Apple Clang with Rust's Mach-O linker and
+  matching LLVM tools. Windows selects Rust's MSVC linker, omits unused
+  PDBs and optimizes one signature dependency in the workspace tests
+  and standalone CLI smoke. Keep debug assertions and overflow checks.
+  [Reproduction and rollback](../sop/TESTING.md#workspace-build-settings)
+  are scoped to these two jobs.
 - Windows workspace test setup uses the `TALOS_TEST_CHECKPOINT_FIXTURE` selection. When set to
   `full`, it runs `session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor`
   separately using workspace libraries. Only after a verified pass can the workspace command

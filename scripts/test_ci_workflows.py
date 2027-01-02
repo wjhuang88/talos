@@ -289,7 +289,8 @@ class WorkflowTests(unittest.TestCase):
 
     def test_reuse_workspace_results_without_losing_isolation(self):
         win = JOBS["windows-workspace"]
-        graph = "cargo test --workspace --locked --features talos-runtime/shared-composition"
+        graph = ("cargo test --workspace --locked --features talos-runtime/shared-composition "
+                 "--config $env:TALOS_WINDOWS_CARGO_CONFIG")
         self.assertIn(graph + " --no-run", win)
         self.assertIn(graph + " --lib --color never -- --exact $checkpoint --nocapture", win)
         self.assertIn(graph + " --color never -- --nocapture @filters", win)
@@ -304,6 +305,21 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("filesystem_error=PermissionDenied", mac)
         self.assertIn("test result: ok. 1 passed", mac)
         self.assertIn("cargo build --locked -p talos-cli", mac)
+
+    def test_windows_signature_dependency_profile_is_scoped_and_cached(self):
+        key = "TALOS_WINDOWS_CARGO_CONFIG"
+        win = JOBS["windows-workspace"]
+        profile = "profile.dev.package.curve25519-dalek.opt-level=2"
+        self.assertIn(f'\n      {key}: "{profile}"\n', win.split("    steps:", 1)[0])
+        self.assertIn(f"\n          env-vars: {key}\n", win.split("Swatinem/rust-cache@", 1)[1])
+        self.assertEqual(win.count(f"--config $env:{key}"), 4)
+        self.assertIn(f"cargo run -p talos-cli --locked --config $env:{key} -- --mock", win)
+        self.assertEqual(CI.count(key), 6)
+        self.assertEqual(CI.count(profile), 1)
+        for path in [*WORKFLOWS.glob("*.yml"), ROOT / "scripts/release_preflight.sh"]:
+            if path.name != "ci.yml":
+                self.assertNotIn(key, path.read_text(encoding="utf-8"), path)
+                self.assertNotIn(profile, path.read_text(encoding="utf-8"), path)
 
     def test_cache_and_debug_settings_keep_release_and_local_defaults(self):
         for name in ("preflight", "windows-workspace"):
@@ -323,6 +339,32 @@ class WorkflowTests(unittest.TestCase):
         kit = (WORKFLOWS / "plugin-testkit.yml").read_text()
         self.assertIn("save-if: ${{ github.event_name != 'pull_request' }}", kit)
         self.assertIn("cargo build --release --locked -p talos-plugin-testkit", kit)
+
+    def test_workspace_linkers_leave_other_jobs_unchanged(self):
+        win = "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER"
+        settings = JOBS["windows-workspace"].split("    steps:", 1)[0]
+        self.assertIn(f"\n      {win}: rust-lld.exe\n", settings)
+        flags = "CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS"
+        self.assertIn(f'\n      {flags}: "-C link-arg=/DEBUG:NONE"\n', settings)
+        mac = "CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS"
+        setup, rest = JOBS["preflight"].split("      - name: Configure macOS workspace linker\n")
+        self.assertIn("          components: llvm-tools\n", setup)
+        self.assertNotIn("Swatinem/rust-cache@", setup)
+        config, _ = rest.split("      - uses: Swatinem/rust-cache@", 1)
+        self.assertIn("if: needs.classify-changes.outputs.full_validation != 'false'", config)
+        self.assertIn("$(rustc --print sysroot)/lib/rustlib/aarch64-apple-darwin/bin/gcc-ld/ld64.lld", config)
+        self.assertIn('"$linker" --version', config)
+        self.assertIn(f'{mac}=-C link-arg=-fuse-ld=lld -C link-arg=--ld-path=$linker" >> "$GITHUB_ENV"', config)
+        for key in (win, flags, mac):
+            self.assertEqual(CI.count(key), 1)
+        # Test Kit sets the same target variable for its static CRT.
+        for key in (win, "/DEBUG:NONE", mac):
+            for path in WORKFLOWS.glob("*.yml"):
+                if path.name != "ci.yml":
+                    self.assertNotIn(key, path.read_text(encoding="utf-8"), path)
+            self.assertNotIn(key, (ROOT / "scripts/release_preflight.sh").read_text())
+        kit = (WORKFLOWS / "plugin-testkit.yml").read_text(encoding="utf-8")
+        self.assertIn(f'export {flags}="-C target-feature=+crt-static"', kit)
 
     def test_manual_validation_selects_full_checks_without_cancelling_pushes(self):
         self.assertIn("\n  workflow_dispatch:\n", CI.split("concurrency:", 1)[0])

@@ -264,6 +264,34 @@ python3 scripts/test_actions_maintenance.py
 python3 scripts/test_release_artifacts.py
 ```
 
+### Workspace build settings
+
+For native reproduction use the pinned toolchain in a fresh shell.
+Copy the affected workspace job's environment and command from
+[CI](../../.github/workflows/ci.yml). In both jobs
+`CARGO_INCREMENTAL`, `CARGO_PROFILE_DEV_DEBUG` and
+`CARGO_PROFILE_TEST_DEBUG` are zero. Keep the original feature graph,
+debug assertions, overflow checks, fixture and deadlines.
+
+- On Apple Silicon install the pinned `llvm-tools` component. Set
+  `linker="$(rustc --print sysroot)/lib/rustlib/aarch64-apple-darwin/bin/gcc-ld/ld64.lld"`,
+  verify `"$linker" --version`, then
+  `export CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS="-C link-arg=-fuse-ld=lld -C link-arg=--ld-path=$linker"`.
+  Apple Clang still handles the SDK and deployment target. The matching
+  library is required by [Rust 1.99.0](../reference/ci-workspace-validation.md#macos-linker-trial).
+- In native MSVC PowerShell set
+  `$env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER = 'rust-lld.exe'` and
+  `$env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS = '-C link-arg=/DEBUG:NONE'`.
+  Omit the second setting when diagnosing a failure that needs PDBs.
+  Set `$env:TALOS_WINDOWS_CARGO_CONFIG = 'profile.dev.package.curve25519-dalek.opt-level=2'`.
+  Pass `--config $env:TALOS_WINDOWS_CARGO_CONFIG` before Cargo's `--` on
+  the prebuild, checkpoint, ordinary tests and default CLI smoke only.
+  Keep the cache input in sync with [the dependency setting](../reference/ci-workspace-validation.md#windows-dependency-profile-trial).
+
+Close that shell before local preflight or release. For rollback restore
+the affected environment, setup, commands, fixtures and inventory together
+in a reviewed change. Recheck native coverage with a fresh cache key.
+
 ### Standalone checks and delivery acceptance
 
 Put ordinary regressions in the existing suite. A separate invocation in

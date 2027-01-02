@@ -159,6 +159,18 @@ jobs:
         if: needs.classify-changes.outputs.full_validation != 'false'
         with:
           toolchain: 1.99.0
+          # Rust 1.99.0 on Apple Silicon needs libLLVM beside the target libraries (rust-lang/rust#163947).
+          components: llvm-tools
+
+      - name: Configure macOS workspace linker
+        if: needs.classify-changes.outputs.full_validation != 'false'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Keep Clang's SDK and deployment target handling. Select Rust's bundled Mach-O linker.
+          linker="$(rustc --print sysroot)/lib/rustlib/aarch64-apple-darwin/bin/gcc-ld/ld64.lld"
+          "$linker" --version
+          echo "CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS=-C link-arg=-fuse-ld=lld -C link-arg=--ld-path=$linker" >> "$GITHUB_ENV"
 
       - uses: Swatinem/rust-cache@v2
         if: needs.classify-changes.outputs.full_validation != 'false'
@@ -534,6 +546,12 @@ jobs:
       CARGO_PROFILE_DEV_DEBUG: "0"
       CARGO_PROFILE_TEST_DEBUG: "0"
       CARGO_INCREMENTAL: "0"
+      # Use the pinned compiler's MSVC-compatible linker only in this job.
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld.exe
+      # rustc still requests PDBs at debug=0. They are not used by workspace CI.
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: "-C link-arg=/DEBUG:NONE"
+      # Use the same signature dependency for workspace tests and the default CLI.
+      TALOS_WINDOWS_CARGO_CONFIG: "profile.dev.package.curve25519-dalek.opt-level=2"
 
     steps:
       - uses: actions/checkout@v4
@@ -548,6 +566,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           save-if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+          env-vars: TALOS_WINDOWS_CARGO_CONFIG
 
       - name: Record native Git transport executables
         shell: pwsh
@@ -696,7 +715,7 @@ jobs:
       - name: Build Windows workspace test binaries
         timeout-minutes: 20
         shell: pwsh
-        run: cargo test --workspace --locked --features talos-runtime/shared-composition --no-run
+        run: cargo test --workspace --locked --features talos-runtime/shared-composition --config $env:TALOS_WINDOWS_CARGO_CONFIG --no-run
 
       - name: Test workspace
         id: workspace
@@ -798,7 +817,7 @@ jobs:
             $filters = @()
             if ($env:TALOS_TEST_CHECKPOINT_FIXTURE -eq 'full') {
               $log = Join-Path $PWD 'windows-agent-checkpoint-validation.log'
-              cargo test --workspace --locked --features talos-runtime/shared-composition --lib --color never -- --exact $checkpoint --nocapture 2>&1 |
+              cargo test --workspace --locked --features talos-runtime/shared-composition --config $env:TALOS_WINDOWS_CARGO_CONFIG --lib --color never -- --exact $checkpoint --nocapture 2>&1 |
                 Tee-Object -FilePath $log
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
               python -B scripts/validate_native_contracts.py --checkpoint $log
@@ -806,7 +825,7 @@ jobs:
               $filters = @('--skip', $checkpoint)
             }
             "started=true" >> $env:GITHUB_OUTPUT
-            cargo test --workspace --locked --features talos-runtime/shared-composition --color never -- --nocapture @filters 2>&1 | Tee-Object -FilePath windows-workspace-tests.log
+            cargo test --workspace --locked --features talos-runtime/shared-composition --config $env:TALOS_WINDOWS_CARGO_CONFIG --color never -- --nocapture @filters 2>&1 | Tee-Object -FilePath windows-workspace-tests.log
             $testExit = $LASTEXITCODE
           } finally {
             Stop-Job -Job $observer -ErrorAction SilentlyContinue
@@ -875,7 +894,7 @@ jobs:
         run: ./scripts/test_dependency_windows.ps1 -Workspace
 
       - name: Rebuilt CLI mock smoke
-        run: cargo run -p talos-cli --locked -- --mock --print --no-init --no-context "windows shell portability smoke"
+        run: cargo run -p talos-cli --locked --config $env:TALOS_WINDOWS_CARGO_CONFIG -- --mock --print --no-init --no-context "windows shell portability smoke"
 
   windows-desktop:
     name: Windows Desktop explicit feature
