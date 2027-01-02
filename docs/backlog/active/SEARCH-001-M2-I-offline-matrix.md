@@ -1,6 +1,6 @@
 # SEARCH-001-M2-I Offline conformance matrix
 
-Status: Ready
+Status: In Progress
 
 [Parent](SEARCH-001-M-provider-plugins.md) · [I451](../../iterations/I451-search-matrix.md) · [#1392](https://github.com/wjhuang88/talos/issues/1392)
 
@@ -8,13 +8,13 @@ Status: Ready
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
+| Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | SEARCH-001-M2-I offline conformance across tools, Test Kit and WASM |
 | Claimed At | 2027-01-02 |
 | Source Issue | #1392 |
-| Governance Claim PR | Pending |
+| Governance Claim PR | #1662 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | On 2027-01-02 the maintainer authorized design, claim proposal and independent review. Activation, merge and implementation require separate authorization. |
 | Implementation PR | Not started |

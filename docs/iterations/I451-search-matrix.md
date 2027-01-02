@@ -1,6 +1,6 @@
 # I451 Offline Search conformance matrix
 
-> Document status: Planned
+> Document status: Active
 > Published plan date: 2027-01-02
 > Planned objective: Compare all frozen Search outcomes across three test paths.
 > Baseline rule: Preserve this objective. Different work requires a new iteration.
@@ -12,13 +12,13 @@
 
 | Field | Value |
 |---|---|
-| Claim State | Unclaimed |
+| Claim State | Claimed |
 | Responsible Actor | @wjhuang88 |
 | Executing Agent | Codex / GPT-6 |
 | Work Slice | SEARCH-001-M2-I offline conformance across tools, Test Kit and WASM |
 | Claimed At | 2027-01-02 |
 | Source Issue | #1392 |
-| Governance Claim PR | Pending |
+| Governance Claim PR | #1662 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | On 2027-01-02 the maintainer authorized design, claim proposal and independent review. Activation, merge and implementation require separate authorization. |
 | Implementation PR | Not started |
