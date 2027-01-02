@@ -97,7 +97,7 @@ The visual fixture declares all twelve operations in order.
 
 | Target | TBND SHA-256 | Installed host coverage |
 |---|---|---|
-| Linux x64 musl | `29b6c76989e0ab9e5bd795eeaa137952c7ff165e9f7621ac1eaf9b17cd9a4501` | Source-local, X11 and Wayland refusal checks below |
+| Linux x64 musl | `29b6c76989e0ab9e5bd795eeaa137952c7ff165e9f7621ac1eaf9b17cd9a4501` | Source-local, X11 and Wayland installed runs below |
 | Linux arm64 musl | `f92e64f574a486302f6a856dab8de4b0ed5710f5652b95004da3daa06ddbf11a` | Static only. Need native rebuild and both isolated sessions |
 | Windows x64 MSVC | `cb227a805ea49db43a8a0afba6f4965e00fd8bdf80055d311e0c33becc3d57ca` | Static only. Need local Windows build and isolated GUI |
 | macOS arm64 | `af117a3260d547307bb3ce1131eb3fc8037bfa60ca16ba9480fbd3247e4c1fa5` | Static only. Need Apple Silicon build and authorized AX and capture session |
@@ -136,3 +136,52 @@ fresh observations, denied effects, revocation, lost receipts without
 replay and recovery. Neither simulated login nor prior host doubles
 establish these installed end-to-end results. Physical qualification
 stays with plugin #210.
+
+## Authorized isolated execution
+
+The operator subsequently authorized individual decisions for synthetic
+apps and loopback services. This resolves the Linux x64 consent hold
+above. The installed CLI and package pins are unchanged. External SDK
+probe SHA-256 was
+`d75fa765f1344998b313a8419386f52c0e6970c14229fcc981fa8f747a83b2e7`
+and the probe checking pending shutdown and recovery was
+`7ea1cd4062b7ffaeaeab02a66ee7c52dcba8deeed11ebc03ed3cd0a1227dd85f`.
+No helper from static CI artifacts ran.
+
+| Linux x64 client | X11 | Native Sway |
+|---|---|---|
+| Installed TUI, /computer visual | 9/9 | 9/9 |
+| External Rust, setup_visual | 9/9 | 9/9 |
+
+Each cell used nine fresh synthetic app instances with simulated login1.
+The installed TUI used a deterministic loopback chat-completions service
+in its own network namespace. Only synthetic images reached that service.
+The local gpt-4o 128k profile hit the context limit after the first
+observation. The successful runs used the gpt-4.1 1M profile. Smaller
+context support remains unverified beyond that observation.
+
+1. The ordered twelve-capability helper ran the visual sample. After
+   distinct access, capture and disclosure decisions, each scroll,
+   click, Right and text insertion required one confirmation. The
+   host supplied one initial image and four fresh verification images,
+   including verification after insertion. GTK checked each step,
+   caret 4, L中文✓R, one key pair and zero neighbor effects.
+   Final readback was `1 0 1 1 6 1 1 3`.
+2. Semantic observation and invoke_element on Open produced one click.
+3. Separate replace intent and set_value produced 目标✓ once.
+   Both semantic sessions ran without images.
+4. Declining capture transferred no image and left GTK unchanged.
+5. Declining disclosure after allowing capture did the same.
+6. Declining the key left all effect counters at zero.
+7. Locking simulated login1 after observation yielded StaleTarget
+   despite action approval, with no effect.
+8. Reusing a consumed observation failed. Only the first Enter pair arrived.
+9. Withholding the GTK receipt after one Enter pair yielded Indeterminate.
+   The SDK returned Pending at shutdown. After independent app readback,
+   a fresh SDK process reconciled the record. The TUI warned against
+   replay and the installed `talos computer recover` reconciled after
+   app readback and checking helper exit. Neither path retried the key.
+
+Keep #1650 in Review. The other four installed targets still require
+the native builds and sessions listed above. Physical logins and device
+qualification remain with the producer. No release.

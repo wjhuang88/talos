@@ -54,5 +54,6 @@ covers the explicit routes and synthetic checks in `5c042f972` and
 coordinated native qualification distinct.
 
 #1652 merged at `79afac936`. The [installed host checkpoint](../../iterations/I450-computer-visual.md#installed-host-checkpoint)
-records the five package pins, Linux x64 refusal results and pending
-operator decisions. Keep #1650 in Review for the remaining client checks.
+records the five package pins. [Authorized isolated execution](../../iterations/I450-computer-visual.md#authorized-isolated-execution)
+passed 36 Linux x64 cases across X11 and Sway with simulated login1.
+Keep #1650 in Review for the remaining four installed targets.
