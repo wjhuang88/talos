@@ -413,6 +413,14 @@ environment. Talos builds the regional Bedrock Runtime URL, signs the serialized
 request with SigV4 and disables redirects. Omit provider and model `base_url`
 overrides for this protocol.
 
+Immediately before HTTP handoff, Talos rechecks the original dispatch deadline
+and the time since signing began. It rejects a request locally if either clock
+moves backward between samples, more than five seconds elapse on either clock,
+or the wall and monotonic elapsed times differ by more than one second. These
+local failures do not trigger retries. The limits apply before dispatch only.
+They do not measure the offset between the host clock and AWS or limit the
+duration of a response stream.
+
 Native tool requests use Converse tool specifications. Compat and TalosStrict
 use textual calls over the same signed transport. Tool execution follows the
 Agent permission policy. The adapter drains trailing usage and checks for stream

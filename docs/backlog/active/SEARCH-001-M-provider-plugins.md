@@ -37,6 +37,8 @@ Talos retains `SearchBackend`, `SearchRouter`, selection, permission and invocat
 
 [M2-H](SEARCH-001-M2-H-wasm-bridge.md) / [I446](../../iterations/I446-search-wasm-bridge.md) is Complete / Closed for the offline WASM bridge in [#1642](https://github.com/wjhuang88/talos/pull/1642). M2 remains open. Live delegation stays NO-GO.
 
+[M2-I](SEARCH-001-M2-I-offline-matrix.md) / [I451](../../iterations/I451-search-matrix.md) is Active / Claimed on merge of [#1662](https://github.com/wjhuang88/talos/pull/1662) for offline conformance only. Live delegation stays NO-GO.
+
 [M2-G](SEARCH-001-M2-G-parser-adapter.md) / [I441](../../iterations/I441-search-parser-adapter.md) is Complete / Closed for offline parser conformance in [#1625](https://github.com/wjhuang88/talos/pull/1625). M2 remains open. Live delegation stays NO-GO.
 
 [M2-F](SEARCH-001-M2-F-host-parity.md) / [I435](../../iterations/I435-search-host-parity.md) is Complete / Closed for offline host checks in [#1588](https://github.com/wjhuang88/talos/pull/1588). M2 remains open. Live delegation stays NO-GO.
