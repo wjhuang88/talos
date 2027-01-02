@@ -147,6 +147,10 @@ type Fixture = (
 );
 
 fn fixture() -> Fixture {
+    fixture_with_policy(ExpiryPolicy::Proportional)
+}
+
+fn fixture_with_policy(policy: ExpiryPolicy) -> Fixture {
     let counters = Arc::new(Counters::default());
     let (started, receiver) = mpsc::unbounded_channel();
     let clock = Arc::new(FakeClock {
@@ -156,12 +160,13 @@ fn fixture() -> Fixture {
         }),
         gate: Mutex::new(None),
     });
-    let resolver = CredentialResolver::with_clock(
+    let resolver = CredentialResolver::with_policy(
         Arc::new(DelayedSource {
             counters: Arc::clone(&counters),
             started,
         }),
         clock.clone(),
+        policy,
     );
     let spec = spec(Uuid::new_v4());
     resolver
@@ -485,22 +490,23 @@ fn expiry_bounds_and_invalid_expiry() {
     };
     let mut value = material();
     value.ttl = Some(Duration::from_secs(200_000));
-    let expiry = Expiry::calculate(start, &value).expect("cap");
+    let expiry = Expiry::calculate(start, &value, ExpiryPolicy::Proportional).expect("cap");
     assert_eq!(expiry.monotonic, Duration::from_secs(86_440));
     value.absolute_expiry = Some(Duration::from_secs(1030));
-    let expiry = Expiry::calculate(start, &value).expect("earlier expiry");
+    let expiry =
+        Expiry::calculate(start, &value, ExpiryPolicy::Proportional).expect("earlier expiry");
     assert_eq!(expiry.monotonic, Duration::from_secs(127));
     value.ttl = Some(Duration::from_secs(1));
-    assert!(Expiry::calculate(start, &value).is_err());
+    assert!(Expiry::calculate(start, &value, ExpiryPolicy::Proportional).is_err());
     value.ttl = None;
     value.absolute_expiry = None;
-    assert!(Expiry::calculate(start, &value).is_err());
+    assert!(Expiry::calculate(start, &value, ExpiryPolicy::Proportional).is_err());
     value.ttl = Some(Duration::from_secs(100));
     let overflow = ClockSample {
         monotonic: Duration::MAX,
         wall: start.wall,
     };
-    assert!(Expiry::calculate(overflow, &value).is_err());
+    assert!(Expiry::calculate(overflow, &value, ExpiryPolicy::Proportional).is_err());
 }
 
 #[tokio::test]
@@ -1293,3 +1299,5 @@ async fn current_rechecks_deadline_before_validation_or_secret_access() {
     }
     resolver.shutdown(deadline()).await.expect("shutdown");
 }
+
+mod bedrock;

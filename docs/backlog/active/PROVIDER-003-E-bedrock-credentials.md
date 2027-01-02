@@ -18,8 +18,8 @@
 | Governance Claim PR | #1639 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer authorized issue intake and preparation of this proposal on 2026-12-31. The maintainer separately authorized parallel activation, governance merge and offline development. #1639 merged at 90e09f9c after CI #6551 and independent review. |
-| Implementation PR | #1643 (design and tests only) |
-| Last Updated | 2027-01-01 |
+| Implementation PR | #1643 (design and tests), #1657 (environment signing admission) |
+| Last Updated | 2027-01-02 |
 | Handoff / Release Condition | Activate only on #1639 merge. Close after verified delivery and reconciliation or record an explicit blocker and handoff. |
 
 The #1639 merge activated I447. Runtime changes require design review. No implementation merge or live AWS calls authorized.
@@ -139,3 +139,35 @@ and checks the signing window after image validation. Independent read-only
 review found no blocker for this environment-only slice. The 60-second
 credential margin remains a test model. Managed B leases, closed C admission,
 trusted profile selection and file rotation remain open under #1638.
+
+## Managed profile boundary under review (2027-01-02)
+
+[PR #1657](https://github.com/wjhuang88/talos/pull/1657) merged at
+`e981c5a05fd19982a68d05e33505518f28097c3f` after [CI #6622](https://github.com/wjhuang88/talos/actions/runs/53129306029).
+That delivery covers environment signing admission only.
+
+The offline prototype selects a lifetime policy once per resolver. Only tests
+can select a fixed minute. The production constructors retain proportional
+expiry. Keep the managed resolver separate from environment and OAuth contexts.
+For a 100-second lifetime, renewal becomes necessary at 40 seconds in the
+prototype and 90 seconds in the existing resolver. Reject lifetimes at or
+below the fixed margin. Measure from acquisition start even if a read is slow.
+
+Proposed host contract for E01/E02, pending security review:
+
+- Only a trusted host may enroll a source. It supplies one opaque profile,
+  account, source and audience tuple. Map the audience to a validated service,
+  region and destination outside the resolver. Do not accept these IDs from
+  project files. The fixtures verify tuple matching, not the URL mapping.
+- A file identity or content change must retire the entire old generation.
+  If a read or permission check fails, revoke before returning an error.
+  Reject old results even when switching back to the same profile. Never
+  fall back to environment credentials after explicit profile selection.
+- Serialize generation changes and publication checks. Keep filesystem I/O
+  outside the resolver lock. A host must revalidate the observed snapshot
+  before signing and recheck its lease after signing. The final handoff cannot
+  claim atomicity with filesystem changes.
+
+No file opener, host selector, automatic discovery or AWS endpoint is enabled
+by the prototype. Native path and ACL validation, intermediate secret cleanup
+and integration with the signed transport remain required before activation.

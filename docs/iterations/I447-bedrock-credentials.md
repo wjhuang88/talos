@@ -19,8 +19,8 @@
 | Governance Claim PR | #1639 |
 | Authorization Mode | Single-maintainer merge |
 | Authorization Evidence | Maintainer authorized issue intake and preparation of this proposal on 2026-12-31. The maintainer separately authorized parallel activation, governance merge and offline development. #1639 merged at 90e09f9c after CI #6551 and independent review. |
-| Implementation PR | #1643 (design and tests only) |
-| Last Updated | 2027-01-01 |
+| Implementation PR | #1643 (design and tests), #1657 (environment signing admission) |
+| Last Updated | 2027-01-02 |
 | Handoff / Release Condition | Activate only on #1639 merge. Close after verified delivery and reconciliation or record an explicit blocker and handoff. |
 
 The #1639 merge activated I447. Runtime changes require design review. No implementation merge or live AWS calls authorized.
@@ -89,3 +89,16 @@ terminal error before HTTP dispatch, with no scheduled backoff. Formatting,
 diff checks and project governance passed. Claim validation reported two
 existing SEARCH warnings. No native Windows or macOS result is claimed for
 this runtime change. No AWS calls were made.
+
+## Offline resolver checkpoint (2027-01-02)
+
+#1657 merged at `e981c5a05fd19982a68d05e33505518f28097c3f`. The next
+candidate exercises the resolver with a test-only fixed expiry policy and
+synthetic bindings. Five controls cover the earlier expiry, slow acquisition,
+policy isolation, late publication after A → B → A and rejection of tuples
+outside host enrollment. No filesystem, managed transport or live AWS use.
+
+The Provider library test harness was rebuilt directly with Rust 1.99 and
+existing compiled dependencies selected by Cargo fingerprints. All 418 tests
+passed. Non-test metadata compilation passed. This is local evidence only.
+A clean locked Cargo build, independent review and native CI remain pending.

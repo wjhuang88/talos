@@ -256,8 +256,22 @@ struct Expiry {
     wall: Duration,
 }
 
+// Policy is selected once by the trusted context, never by an acquisition
+// result, a caller requesting a lease, or a repository setting.
+#[derive(Clone, Copy)]
+enum ExpiryPolicy {
+    Proportional,
+    // Only offline fixtures may opt in until the host source is reviewed.
+    #[cfg(test)]
+    FixedMinute,
+}
+
 impl Expiry {
-    fn calculate(start: ClockSample, value: &AcquiredCredential) -> Result<Self> {
+    fn calculate(
+        start: ClockSample,
+        value: &AcquiredCredential,
+        policy: ExpiryPolicy,
+    ) -> Result<Self> {
         let absolute = value
             .absolute_expiry
             .map(|expiry| {
@@ -273,7 +287,13 @@ impl Expiry {
             (None, None) => return Err(CredentialError::Expiry),
         }
         .min(MAX_TTL);
-        let margin = (span / 10).clamp(Duration::from_secs(1), Duration::from_secs(60));
+        let margin = match policy {
+            ExpiryPolicy::Proportional => {
+                (span / 10).clamp(Duration::from_secs(1), Duration::from_secs(60))
+            }
+            #[cfg(test)]
+            ExpiryPolicy::FixedMinute => Duration::from_secs(60),
+        };
         let usable = span
             .checked_sub(margin)
             .filter(|duration| !duration.is_zero())
@@ -445,6 +465,7 @@ impl Drop for CredentialContext {
 /// One resolver per explicit host/factory lifecycle context. No process-global singleton.
 /// Hosts must shut down the context before discarding it; sources must cooperate with shutdown.
 pub struct CredentialResolver {
+    expiry_policy: ExpiryPolicy,
     identity: Uuid,
     state: Mutex<State>,
     source: Arc<dyn CredentialSource>,
@@ -458,7 +479,16 @@ impl CredentialResolver {
     }
 
     fn with_clock(source: Arc<dyn CredentialSource>, clock: Arc<dyn CredentialClock>) -> Arc<Self> {
+        Self::with_policy(source, clock, ExpiryPolicy::Proportional)
+    }
+
+    fn with_policy(
+        source: Arc<dyn CredentialSource>,
+        clock: Arc<dyn CredentialClock>,
+        expiry_policy: ExpiryPolicy,
+    ) -> Arc<Self> {
         Arc::new(Self {
+            expiry_policy,
             identity: Uuid::new_v4(),
             state: Mutex::new(State {
                 closed: false,
@@ -774,7 +804,7 @@ impl CredentialResolver {
                 return Err(CredentialError::Deadline);
             }
             let acquired = joined.map_err(|_| CredentialError::Acquisition)??;
-            let expiry = Expiry::calculate(start, &acquired)?;
+            let expiry = Expiry::calculate(start, &acquired, self.expiry_policy)?;
             let observed = self.observe_clock(&mut state);
             // Completion-time sampling can cross the producer deadline even
             // while callers remain eligible. Reject before publishing a lease.
