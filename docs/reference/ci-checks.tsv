@@ -1,7 +1,7 @@
 job	contract	owner	seconds	isolation	review	expires	exit	signature
-governance	Validate project governance	@wjhuang88	68	Repository ownership and evidence checks	policy change	permanent	-	b1289a3dca52046b
+governance	Validate project governance	@wjhuang88	68	Ownership, evidence and live CI inventory	policy or invocation change	permanent	-	f232d9bac369dc51
 governance	Validate collaboration claims	@wjhuang88	6	Independent collaboration records	policy change	permanent	-	e5e69942b638a082
-governance	Check workflow inventory, routing, reports and release fixtures	@wjhuang88	2	Offline workflow and failure fixtures	policy change	permanent	-	f060d6c871b5c5d3
+governance	Check workflow inventory, routing, reports and release fixtures	@wjhuang88	2	Offline workflow and failure fixtures	policy change	permanent	-	fd0b39314156b1bb
 governance	Lint changed Actions workflows	@wjhuang88	0	Static Actions syntax before native runs	policy change	permanent	-	98df569b715817ee
 governance	Setup actions	@wjhuang88	4	Runner checkout and selected build inputs	policy change	permanent	-	9469baf66bf635b4
 classify-changes	Classify from trusted target-branch policy	@wjhuang88	0	Trusted target revision selects the route	route change	permanent	-	bd849c606c29c9b6
@@ -9,7 +9,7 @@ classify-changes	Setup actions	@wjhuang88	6	Runner checkout and selected build i
 preflight	Diff whitespace validation	@wjhuang88	0	Check changed lines against the base	profile or feature change	permanent	-	81d29d88e1bae5f0
 preflight	Reduced documentation validation	@wjhuang88	2	Site and installer validation on Ubuntu	profile or feature change	permanent	-	5808d0fb4038c036
 preflight	Configure macOS workspace linker	@wjhuang88	1	Use pinned Mach-O linker through Apple Clang	toolchain or image change	permanent	-	d0b77bafd693090c
-preflight	Release preflight	@wjhuang88	929	Pinned workspace and external consumers	profile or feature change	permanent	-	0aa5d400b4b2203c
+preflight	Release preflight	@wjhuang88	929	Pinned workspace and external consumers	profile or feature change	permanent	-	652899913dbc864e
 preflight	Runtime local-storage feature validation	@wjhuang88	103	Exclude unified features and verify SDK names	profile or feature change	permanent	-	aabb812665249027
 preflight	Pending-store permission-denial regression	@wjhuang88	1	Require uncaptured filesystem denial	profile or feature change	permanent	-	a5bdae7f5e68e76c
 preflight	Real CLI and TUI Auto locale acceptance	@wjhuang88	100	Default CLI in real processes and terminal	profile or feature change	permanent	-	a57d4a0c057a16d1
@@ -48,7 +48,7 @@ windows-workspace	Native Git coverage and isolated SDK contracts	@wjhuang88	88	R
 windows-workspace	Diagnose concurrent SQLite WAL path spelling	@wjhuang88	15	Concurrent WAL writes may fail independently	fixture or feature change	permanent	-	a9449d956c6b6050
 windows-workspace	Upload SQLite WAL path diagnostic	@wjhuang88	2	Keep both WAL outcomes for diagnosis	fixture or feature change	permanent	-	05e33d8f2609a38e
 windows-workspace	Upload Windows workspace failure logs	@wjhuang88	1	Retain checkpoint, workspace and process evidence on failure	fixture or feature change	permanent	-	57a6858e458df1a7
-windows-workspace	Validate project governance	@wjhuang88	13	Native PowerShell policy parity	fixture or feature change	permanent	-	4e611f5ce4831998
+windows-workspace	Validate project governance	@wjhuang88	13	Native PowerShell policy and CI inventory parity	policy or invocation change	permanent	-	006d9f3e64ade1dd
 windows-workspace	Fetch locked dependencies for offline all-feature audit	@wjhuang88	11	Fetch optional dependencies before offline audit	fixture or feature change	permanent	-	beb33b4d98d7155c
 windows-workspace	Native PowerShell dependency audit (offline)	@wjhuang88	3	Real Windows dependency collection	fixture or feature change	permanent	-	ac256264f889ef43
 windows-workspace	Rebuilt CLI mock smoke	@wjhuang88	68	Default Windows CLI process and mock provider	fixture or feature change	permanent	-	a2d30cdca661762b

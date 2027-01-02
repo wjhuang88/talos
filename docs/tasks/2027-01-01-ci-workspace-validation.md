@@ -507,3 +507,48 @@ controlled product tree. If evidence is missing, @wjhuang88 retains
 Review and checks the outstanding runs on 2027-01-03. Restore any lost
 gate immediately. A sustained budget miss requires a reviewed correction
 with owner and date or a revert.
+
+## W5 project governance request · 2027-01-02
+
+The maintainer requested project-level enforcement while #1660 was in
+review. Accept this under the existing W5 prevention requirement. Keep
+all published performance and coverage gates. At `de7496771` the testing
+and iteration SOPs describe the rule, but the Agent guide, governance
+manifest and both project validators lack a direct CI policy gate.
+
+A focused refresh against agent-project-governance 2.0.0 confirms the
+high-risk profile, release-managed branches and isolated worktrees.
+Route CI changes from the Agent guide, declare the policy and inventory
+in the manifest, and enforce the same inventory from both project
+validators. Use the existing Python dependency. Missing tooling or
+evidence must block validation. Retain the existing workflow jobs and
+test the wiring, expiry, nested changes and valid inventory. Refresh
+the local preflight, independent review and PR checks before merging.
+Keep #1543 open for the separate follow-ups.
+
+The new wiring test failed on the original project validators. After
+connecting them, the inventory rejected all four changed callers. Review
+the governance check, its fixtures, the Windows PowerShell validator
+and the preflight's transitive invocation together. The CI preflight
+still reuses governance. The live inventory runs once per project
+validator. Its separate Linux process took a median 197 ms (193–200 ms,
+seven runs including interpreter startup). The inventory keeps the
+measured native step costs until new native timings are available.
+
+In a separate local clone with spaces in its path, invoke both validators
+from outside the checkout. Linux Shell and PowerShell 7.7.1 accepted
+66 rows and each rejected a missing row, expired row, changed nested
+Test Kit helper, missing Agent guide route and missing inventory file.
+All twelve scenarios returned the expected status and diagnostic.
+The seven CI fixture suites, actionlint and both governance validators
+passed. The manifest retains the existing testing policy capability.
+The original PR [review](https://github.com/wjhuang88/talos/pull/1660#issuecomment-8296942374)
+applies only to `de7496771`. Recheck the new head on native Windows
+and verify the inventory runs in both governance jobs.
+
+The untagged Rust 1.99.0 Linux `./scripts/release_preflight.sh` passed
+again with the governance hook. It logged one inventory success, then
+passed locked workspace checks, Clippy, tests, the six Runtime SDK
+configurations and the SQLite consumer. The final Shell and PowerShell
+project validations passed independently. No new jobs, Cargo commands,
+product or release changes accompany this policy update.

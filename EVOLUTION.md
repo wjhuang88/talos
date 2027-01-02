@@ -5,6 +5,15 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2027-01-02 - Enforce CI policy through project governance
+
+- During CI-001 review the maintainer asked for the same checks in project governance.
+- Workflow tests checked the inventory, but the local governance commands could pass
+  with an expired or missing entry because they never invoked the validator.
+- Both commands now run the same inventory check. The workflow fixtures check the
+  wiring and failure cases. Exercise each entry point with an invalid inventory.
+- The rule lives in [AGENTS.md](AGENTS.md) and the [testing SOP](docs/sop/TESTING.md#standalone-checks-and-delivery-acceptance).
+
 ## 2027-01-02 - Retain failures before workspace startup
 
 - [Run 53197004968](https://github.com/wjhuang88/talos/actions/runs/53197004968/job/164736226488)
@@ -826,6 +835,8 @@ In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the reques
 
 ## Lesson Index
 
+- [Enforce CI policy through project governance](#2027-01-02---enforce-ci-policy-through-project-governance) (CI-001).
+- [Retain failures before workspace startup](#2027-01-02---retain-failures-before-workspace-startup) (CI-001).
 - [Preserve Cargo diagnostics through redirected Windows output](#2027-01-01---preserve-cargo-diagnostics-through-redirected-windows-output) (CI-001).
 - [Count executed CI jobs and parent tests once](#2027-01-01---count-executed-ci-jobs-and-parent-tests-once) (CI-001).
 - [Separate fixture coverage from required operations](#2026-12-31---separate-fixture-coverage-from-required-operations) (I450).

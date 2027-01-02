@@ -26,6 +26,7 @@ owners do not have—is a correctness defect, not cosmetic.
 | User-visible behavior | Runtime evidence plus affected user documentation |
 | Test count / overall status | Actual locked workspace validation output |
 | Governance capability state | `.agent-governance/manifest.yaml` |
+| Standalone CI checks, owners, costs and expiry | [CI inventory](../reference/ci-checks.tsv) and [review procedure](../reference/ci-workspace-validation.md#reviewing-a-standalone-check) |
 | Governance profile recommendation | `scripts/assess_project_scale.sh .` output |
 | Public-facing status | `README.md` / `README.zh-CN.md` |
 
@@ -78,6 +79,10 @@ owners do not have—is a correctness defect, not cosmetic.
       are current.
 - [ ] `scripts/assess_project_scale.sh .` supports current profile/branch/worktree assumptions.
 - [ ] Test counts cited in docs match actual output.
+- [ ] For CI changes, check the assertion, runner cost and isolation of each changed command,
+      including nested helpers. Verify coverage and failures before removing an invocation.
+- [ ] Reconcile temporary checks against the [closeout policy](ITERATION-WORKFLOW.md#completion).
+      Record the disposition in the owner before closure. Expiry blocks validation.
 - [ ] No doc claims behavior contradicted by dead-code warnings or runtime absence.
 - [ ] Referenced ADRs exist.
 
@@ -89,6 +94,10 @@ Run both governance validators:
 scripts/validate_project_governance.sh .
 bash scripts/validate_collaboration_claims.sh .
 ```
+
+Both Shell and PowerShell project governance run `scripts/validate_ci_checks.py`.
+For CI changes also run `python3 -B scripts/test_ci_workflows.py` for the failure fixtures.
+Review dynamic commands and job conditions manually.
 
 The collaboration validator checks templates/SOP integration, persistent Claim State values,
 required fields, authorization consistency, Closed/completion consistency, and changed active owners

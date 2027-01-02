@@ -166,11 +166,13 @@ delivery check in an existing step.
    Record `permanent` and `-` for a durable contract, or a future UTC
    `YYYY-MM-DD` and concrete exit condition for a temporary one. The
    `signature` is the short digest shown by the command.
-3. Run `python3 -B scripts/validate_ci_checks.py` and
-   `python3 -B scripts/test_ci_workflows.py`. The latter runs on both
-   routes before native jobs. Missing, changed, duplicate, stale or expired
-   rows block validation. No check is disabled by expiry. Restore the last
-   reviewed command and row together if a change loses coverage.
+3. Run `scripts/validate_project_governance.sh .` or
+   `./scripts/validate_project_governance.ps1 .`, then
+   `python3 -B scripts/test_ci_workflows.py`. Project governance checks the
+   live inventory on both routes before native jobs. The workflow fixtures
+   check the wiring and negative cases. Missing, changed, duplicate, stale
+   or expired rows block validation. No check is disabled by expiry. Restore
+   the last reviewed command and row together if a change loses coverage.
 
 Signatures include step bodies, literal paths under `scripts/`, Python
 imports in that directory or beside a nested entry point, `Path.with_name`

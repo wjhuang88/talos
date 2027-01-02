@@ -23,7 +23,8 @@ initialized_at: "2026-05-29"
 # I434 audit covers #1557, claim #1584, implementation #1591, native checks, owners and derived views.
 # I443 audit covers #1611, claim #1615, implementation #1619, native checks, owners and derived views.
 # I444 audit covers #1614, claim #1618, implementation #1621, permission and retention checks, owners and derived views.
-last_audited_at: "2026-12-31"
+# CI-001 refresh covers testing policy, CI entrypoints and both project validators only.
+last_audited_at: "2027-01-02"
 status_note: "High-risk/release-managed profile confirmed. REL-005/I245 is Complete/Closed at Completion Commit `fad6e24e`: tag `v0.9.0`, GitHub Release workflow `33825995467`, all 20 registry-enabled crates and external CLI/runtime acceptance completed in GitHub-first order. `talos-models` remains unpublished; REL-002/RUNTIME-006 remain separate residual owners."
 current_execution_note: "I197/TUI-045, I201/TUI-043, I229/TUI-058, I230/TUI-059, I231/TUI-060 and I232/SKILL-005 are Complete/Closed through implementation merges `d98f37e7`, `7f5a6df2`, `5a9b6589`, `b29a3d92`, `e4cbb714` and `fedd6fac`; I210/PROVIDER-006 is Complete/Closed through `9d5c8a71` and live retry-status validation on 2026-08-28. I198/SKILL-004 is Complete/Closed through original `f719ed91` plus corrective merge `fedd6fac`. PERM-006-A/B/C and PERM-007-A/I218 plus B/I233 are complete; I235/PERM-007-C0 is Complete/Closed through decision merge `71acbe0c`; PERM-007-C/I234 is Complete/Closed through implementation merge `c5be0109b3da4f81e221fa37f734af2431e35255` and closeout `469f50d1`; PERM-007-D/I236 is Complete/Closed through implementation merge `5cb6ddc5b6e025ca9f116401f85aeb9a90cc8bba`, exact-head CI `33291156177` and independent approval `5466806184`. I233 merged config and session `/auto` control only, with no model or permission-result authority. Release, Dashboard and Desktop remain separate."
 
@@ -32,7 +33,7 @@ integration_execution_note: "INTEGRATION-001/#520 I262 is Review/Claimed after m
 governance:
   skill_name: "agent-project-governance"
   skill_version: "2.0.0"
-  last_refresh: "2026-08-21"
+  last_refresh: "2027-01-02"
 
 entrypoints:
   agent_guide: "AGENTS.md"
@@ -50,6 +51,9 @@ entrypoints:
   sop: "docs/sop/"
   governance_validator: "scripts/validate_project_governance.sh"
   governance_validator_ps: "scripts/validate_project_governance.ps1"
+  testing_policy: "docs/sop/TESTING.md"
+  ci_checks: "docs/reference/ci-checks.tsv"
+  ci_validator: "scripts/validate_ci_checks.py"
   scale_harness: "scripts/assess_project_scale.sh"
   scale_harness_ps: "scripts/assess_project_scale.ps1"
 
@@ -67,6 +71,9 @@ capabilities:
   risk_specific_gates: "conformant"
 
 risk_gates:
+  - signal: "Standalone CI checks can repeat builds or lose required coverage when consolidated"
+    gate: "Reuse verified suite results. Register isolation, owner, cost and review trigger. Temporary checks require expiry and a recorded exit decision."
+    owner: "docs/sop/TESTING.md"
   - signal: "Sandbox escapes can lead to arbitrary code execution on host"
     gate: "All sandbox-related code requires security review before merge"
     owner: "docs/sop/NEW-FEATURE.md"
@@ -86,6 +93,7 @@ risk_gates:
 migration:
   legacy_assets: []
   next_actions:
+    - "Review CI inventory and nested helpers when commands change. Reconcile temporary checks at iteration closeout under docs/sop/ITERATION-WORKFLOW.md."
     - "I256/TEXT-001/#511 is Complete/Closed with Completion Commit a1a215e02635a984c4ee3524d18f4c096eb83fa9 via PR #531; exact-head CI 34476929013 and independent approval 5618698607 passed. I257/LANG-001 is Complete/Closed with Completion Commit f6b77b5162b2dcfea1a9d849fee60b11f96b6d0e via PR #534; exact-head CI 34556132023 and independent approval were bound to c9a3f1ce."
     - "I253/CAP-001-G/#519 is Complete/Closed with Completion Commit 60851fb23128a151ecbd17e86ec4730ffebb3135 via PR #521 merge. Child Issues #508-#517 and owners are retained; CAP-001-B/#512 is I254 Complete/Closed with Completion Commits d03da494 and 63328e53 via #525 merge 80b6678b; CI 34441380091 and independent API review 5613682105 passed. I255/CAP-001-C/#513 is Complete/Closed at Completion Commit e1b9997a via #528 merge 9404c338; remaining children stay unclaimed and unauthorized. Existing Issue #520 is independent INTEGRATION-001 intake and is not an I253 subtask."
     - "CAP-001-A/I252 is Complete/Closed: implementation `71cc03b322d80d19c3767e4ef2014fecb84c1994`, PR #507 merge `0835afc4b982a5ed409ccfb55538bbeaf6fe5eab`, exact-head CI `34294884578`, and retrospective Agent-role review `5596471399`. ADR-072 is Accepted; CAP-001/#466 remains Refinement/Unclaimed and I254/CAP-001-B is Complete/Closed with Completion Commits d03da494 and 63328e53 via #525 merge 80b6678b; I255/CAP-001-C is Complete/Closed at Completion Commit e1b9997a via #528 merge 9404c338."

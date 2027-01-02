@@ -305,8 +305,12 @@ using the [review procedure](../reference/ci-workspace-validation.md#reviewing-a
 Include nested calls, owner, isolation reason, measured cost and review
 trigger. Temporary checks need an expiry and a disposition at iteration
 closeout. Updating a signature requires checking both the assertions and
-the cost of the affected calls. Run `python3 -B scripts/validate_ci_checks.py`
-before submitting. Expiry blocks both validation routes.
+the cost of the affected calls. Both project governance entry points run
+`scripts/validate_ci_checks.py`. This covers local preflight, full and
+reduced CI and the Windows governance check. An unregistered, changed
+or expired check fails validation. Run `python3 -B scripts/validate_ci_checks.py`
+for a focused check, then run project governance and the workflow fixtures
+before submitting. Keep failed prerequisites blocking downstream jobs.
 
 ### Maintenance and publication checks
 

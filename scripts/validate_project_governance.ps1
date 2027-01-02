@@ -208,7 +208,7 @@ if ((Get-CapabilityValue "evolution_feedback") -eq "conformant" -and
     -not ((Get-Content -LiteralPath $AgentGuide -Raw).Contains("docs/sop/EVOLUTION-FEEDBACK.md"))) {
     Add-ErrorMessage "conformant evolution_feedback is not routed from AGENTS.md: docs/sop/EVOLUTION-FEEDBACK.md"
 }
-Test-CapabilityFile "testing_policy" @("docs/sop/TESTING.md")
+Test-CapabilityFile "testing_policy" @("docs/sop/TESTING.md", "docs/reference/ci-checks.tsv", "scripts/validate_ci_checks.py")
 Test-CapabilityFile "git_workflow" @("docs/sop/GIT-WORKFLOW.md")
 Test-CapabilityFile "requirement_intake" @("docs/sop/REQUIREMENT-INTAKE.md")
 Test-CapabilityFile "iteration_workflow" @("docs/sop/START-ITERATION.md", "docs/sop/ITERATION-WORKFLOW.md")
@@ -335,15 +335,16 @@ foreach ($Source in $ActiveFiles) {
     }
 }
 
+$PythonCommand = Get-Command python3 -ErrorAction SilentlyContinue
+if ($null -eq $PythonCommand) {
+    $PythonCommand = Get-Command python -ErrorAction SilentlyContinue
+}
+
 $SqliteValidator = Join-Path $script:Root "scripts/validate_sqlite_consumers.py"
 if (-not (Test-Path -LiteralPath $SqliteValidator)) {
     Add-ErrorMessage "missing ADR-008 SQLite consumer validator: scripts/validate_sqlite_consumers.py"
 }
 else {
-    $PythonCommand = Get-Command python3 -ErrorAction SilentlyContinue
-    if ($null -eq $PythonCommand) {
-        $PythonCommand = Get-Command python -ErrorAction SilentlyContinue
-    }
     if ($null -eq $PythonCommand) {
         Add-ErrorMessage "ADR-008 SQLite consumer validation requires Python 3"
     }
@@ -355,15 +356,22 @@ else {
     }
 }
 
+$CiValidator = Join-Path $script:Root "scripts/validate_ci_checks.py"
+if ($null -eq $PythonCommand) {
+    Add-ErrorMessage "CI inventory validation requires Python 3"
+}
+else {
+    & $PythonCommand.Source -B $CiValidator
+    if ($LASTEXITCODE -ne 0) {
+        Add-ErrorMessage "CI inventory validation failed"
+    }
+}
+
 $DeliveryWorkflowValidator = Join-Path $script:Root "scripts/validate_delivery_workflow.py"
 if (-not (Test-Path -LiteralPath $DeliveryWorkflowValidator)) {
     Add-ErrorMessage "missing delivery workflow validator: scripts/validate_delivery_workflow.py"
 }
 else {
-    $PythonCommand = Get-Command python3 -ErrorAction SilentlyContinue
-    if ($null -eq $PythonCommand) {
-        $PythonCommand = Get-Command python -ErrorAction SilentlyContinue
-    }
     if ($null -eq $PythonCommand) {
         Add-ErrorMessage "delivery workflow validation requires Python 3"
     }

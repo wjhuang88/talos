@@ -26,8 +26,25 @@ EXPECTED = {"actions-maintenance.yml", "ci.yml", "pages.yml", "plugin-testkit.ym
 
 
 class InventoryTests(unittest.TestCase):
-    def test_mainline_inventory(self):
-        checks.check()
+    def test_project_governance_enforces_inventory(self):
+        self.assertIn("run: ./scripts/validate_project_governance.sh .", JOBS["governance"])
+        self.assertIn("run: ./scripts/validate_project_governance.ps1 .", JOBS["windows-workspace"])
+        shell = (ROOT / "scripts/validate_project_governance.sh").read_text(encoding="utf-8")
+        powershell = (ROOT / "scripts/validate_project_governance.ps1").read_text(encoding="utf-8")
+        self.assertIn('if ! python3 -B "$root/scripts/validate_ci_checks.py"; then\n'
+                      '  error "CI inventory validation failed"', shell)
+        self.assertIn('Join-Path $script:Root "scripts/validate_ci_checks.py"', powershell)
+        self.assertIn('& $PythonCommand.Source -B $CiValidator\n'
+                      '    if ($LASTEXITCODE -ne 0) {\n'
+                      '        Add-ErrorMessage "CI inventory validation failed"', powershell)
+        guide = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        manifest = (ROOT / ".agent-governance/manifest.yaml").read_text(encoding="utf-8")
+        for key, path in (("testing_policy", "docs/sop/TESTING.md"),
+                          ("ci_checks", "docs/reference/ci-checks.tsv"),
+                          ("ci_validator", "scripts/validate_ci_checks.py")):
+            self.assertIn(path, guide)
+            self.assertIn(f'\n  {key}: "{path}"\n', manifest)
+            self.assertTrue((ROOT / path).is_file())
 
     def test_unregistered_nested_and_expired_invocations(self):
         workflow = """name: CI

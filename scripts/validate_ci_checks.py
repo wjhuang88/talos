@@ -147,6 +147,7 @@ def check():
         if rows.fieldnames != FIELDS:
             raise ValueError("Unexpected CI inventory header")
         validate(checks, rows, datetime.now(timezone.utc).date())
+    return len(checks)
 
 
 if __name__ == "__main__":
@@ -156,4 +157,8 @@ if __name__ == "__main__":
         for key, value in inventory(WORKFLOW.read_text(encoding="utf-8")).items():
             print(*key, value, sep="\t")
     else:
-        check()
+        try:
+            count = check()
+        except (OSError, ValueError, SyntaxError, csv.Error) as error:
+            parser.error(f"{error}\nReview docs/reference/ci-workspace-validation.md before updating ci-checks.tsv.")
+        print(f"CI inventory validation passed: {count} checks")
