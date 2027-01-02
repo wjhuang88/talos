@@ -39,6 +39,7 @@ pub(crate) async fn dispatch(
     model: &str,
     payload: bytes::Bytes,
     images: &crate::image_io::ImageDispatch,
+    deadline: tokio::time::Instant,
     #[cfg(test)] fixture: Option<&reqwest::Url>,
 ) -> ProviderResult<reqwest::Response> {
     let url = crate::bedrock_endpoint::converse_stream(region, model).map_err(invalid)?;
@@ -74,12 +75,16 @@ pub(crate) async fn dispatch(
     };
     #[cfg(not(test))]
     let credentials = env_credentials()?;
-    let now = SystemTime::now();
+    let signed = signing_window::Sample::now();
+    let now = signed.wall;
     // Give loopback fixtures a reproducible signing instant without changing live dispatch.
     #[cfg(test)]
     let now = fixture.map_or(now, |_| SystemTime::UNIX_EPOCH);
     sign_request(&mut request, "bedrock", region, credentials, now)?;
     images.check()?;
+    // Signing and image validation are synchronous. The outer timeout cannot
+    // interrupt either one before the first poll of the HTTP future.
+    signed.admit(deadline)?;
     crate::inference_http::execute(&client, request)
         .await
         .map_err(|_| ProviderError::NetworkError("Bedrock dispatch failed".into()))
@@ -133,7 +138,6 @@ fn sign_request(
     Ok(())
 }
 
-#[cfg(test)]
 mod signing_window;
 
 #[cfg(test)]
@@ -280,6 +284,7 @@ mod tests {
                 "example/profile",
                 payload.into(),
                 &Default::default(),
+                tokio::time::Instant::now() + std::time::Duration::from_secs(5),
                 Some(&endpoint),
             ),
         )

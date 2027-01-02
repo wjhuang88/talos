@@ -1,13 +1,13 @@
-//! Offline model for the I447 decision gate. No production dispatch uses it yet.
-use std::time::{Duration, Instant, SystemTime};
+//! Bound the time between sampling the signing clock and HTTP admission.
+use std::time::{Duration, SystemTime};
+use tokio::time::Instant;
 
 const MAX_AGE: Duration = Duration::from_secs(5);
 const MAX_DRIFT: Duration = Duration::from_secs(1);
-const EXPIRY_MARGIN: Duration = Duration::from_secs(60);
 
 #[derive(Clone, Copy)]
-struct Sample {
-    wall: SystemTime,
+pub(super) struct Sample {
+    pub(super) wall: SystemTime,
     monotonic: Instant,
 }
 
@@ -16,16 +16,45 @@ enum Rejection {
     Deadline,
     Clock,
     SignatureAge,
+    #[cfg(test)]
     CredentialExpiry,
 }
 
-fn check(
-    signed: Sample,
-    admitted: Sample,
-    deadline: Instant,
-    // Raw source expiration, never an already adjusted resolver deadline.
-    lease: Option<(Sample, SystemTime)>,
-) -> Result<(), Rejection> {
+#[cfg(test)]
+tokio::task_local! {
+    static ADMISSION_ELAPSED: (Duration, Duration);
+}
+
+impl Sample {
+    pub(super) fn now() -> Self {
+        Self {
+            wall: SystemTime::now(),
+            monotonic: Instant::now(),
+        }
+    }
+
+    pub(super) fn admit(self, deadline: Instant) -> talos_core::provider::ProviderResult<()> {
+        let admitted = Self::now();
+        #[cfg(test)]
+        let admitted = ADMISSION_ELAPSED
+            .try_with(|&(wall, elapsed)| Self {
+                wall: self.wall + wall,
+                monotonic: self.monotonic + elapsed,
+            })
+            .unwrap_or(admitted);
+        check_window(self, admitted, deadline).map_err(|reason| {
+            super::invalid(match reason {
+                Rejection::Deadline => "Bedrock dispatch deadline exceeded",
+                Rejection::Clock => "Bedrock signing clock discontinuity",
+                Rejection::SignatureAge => "Bedrock signature too old",
+                #[cfg(test)]
+                Rejection::CredentialExpiry => "Bedrock credential expired",
+            })
+        })
+    }
+}
+
+fn check_window(signed: Sample, admitted: Sample, deadline: Instant) -> Result<(), Rejection> {
     if admitted.monotonic >= deadline {
         return Err(Rejection::Deadline);
     }
@@ -43,6 +72,21 @@ fn check(
     if wall.max(elapsed) > MAX_AGE {
         return Err(Rejection::SignatureAge);
     }
+    Ok(())
+}
+
+// Future managed-source policy only. Environment credentials have no lease.
+#[cfg(test)]
+const EXPIRY_MARGIN: Duration = Duration::from_secs(60);
+
+#[cfg(test)]
+fn check(
+    signed: Sample,
+    admitted: Sample,
+    deadline: Instant,
+    lease: Option<(Sample, SystemTime)>,
+) -> Result<(), Rejection> {
+    check_window(signed, admitted, deadline)?;
     if let Some((acquired, expiry)) = lease {
         if signed.wall < acquired.wall || signed.monotonic < acquired.monotonic {
             return Err(Rejection::Clock);
@@ -156,5 +200,78 @@ mod tests {
             check(signed, admitted, deadline, Some((acquired, expiry))),
             Err(Rejection::CredentialExpiry)
         );
+    }
+
+    #[tokio::test]
+    async fn post_signing_rejections_never_send_or_schedule_backoff() {
+        use crate::bedrock_provider::{BedrockProvider, FIXTURE};
+        use talos_core::{
+            message::Message,
+            provider::{LanguageModel, ProviderError, ProviderProgress},
+            tool::ToolProtocol,
+        };
+        let mut server = mockito::Server::new_async().await;
+        let never = server
+            .mock("POST", mockito::Matcher::Any)
+            .expect(0)
+            .create_async()
+            .await;
+        let provider = FIXTURE
+            .scope(server.url().parse().expect("fixture URL"), async {
+                BedrockProvider::new(
+                    "bedrock",
+                    "example",
+                    "us-east-1".into(),
+                    None,
+                    true,
+                    talos_config::ProviderTimeoutConfig {
+                        dispatch_timeout_secs: 30,
+                        max_attempts: 3,
+                        backoff_base_ms: 0,
+                        backoff_max_ms: 0,
+                        ..Default::default()
+                    },
+                )
+                .expect("fixture provider")
+            })
+            .await;
+        for (wall, elapsed, expected) in [
+            (MAX_AGE + TICK, MAX_AGE + TICK, "Bedrock signature too old"),
+            (
+                MAX_DRIFT + TICK,
+                Duration::ZERO,
+                "Bedrock signing clock discontinuity",
+            ),
+            (
+                Duration::from_secs(30),
+                Duration::from_secs(30),
+                "Bedrock dispatch deadline exceeded",
+            ),
+        ] {
+            let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+            let error = ADMISSION_ELAPSED
+                .scope(
+                    (wall, elapsed),
+                    provider.stream_with_protocol(
+                        &[Message::User {
+                            content: "hello".into(),
+                        }],
+                        &[],
+                        ToolProtocol::Native,
+                        tx,
+                    ),
+                )
+                .await
+                .expect_err("reject after signing");
+            assert!(
+                matches!(error, ProviderError::InvalidResponse(message) if message == expected)
+            );
+            assert!(matches!(
+                rx.try_recv(),
+                Ok(ProviderProgress::InitialDispatch { attempt: 0, .. })
+            ));
+            assert!(rx.try_recv().is_err());
+        }
+        never.assert_async().await;
     }
 }
