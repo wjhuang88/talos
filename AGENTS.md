@@ -126,6 +126,14 @@ These are immutable facts that every change must respect:
   A failed prerequisite blocks dependent tests on both full and reduced routes. Keep unrelated
   repairs in a separate governance batch. After repair, verify the required checks on the
   candidate and treat skipped tests as unexecuted. See ADR-071 and `docs/sop/TESTING.md`.
+- Keep ordinary regressions in the normal suite. Before adding a separate mainline CI command,
+  including one inside a helper, name the assertion the suite cannot prove. Register its owner,
+  measured cost, isolation reason and review trigger in `docs/reference/ci-checks.tsv`. Temporary
+  acceptance needs a UTC expiry and an exit condition. At closeout record the disposition and
+  evidence. Keep the work in Review if either is missing.
+- Before consolidating native checks, compare executed names, counts, features, required output,
+  isolation and time limits. Exercise missing and failing cases. Keep uncertain coverage running.
+  Compare equivalent cold and exact-hit runs, including total runner time and failed attempts.
 - A governance-only PR may establish claim and activation atomically. Both remain ineffective until
   that record reaches the target branch; implementation still starts from that merge or later.
 - After a submitted candidate changes substantively, batch corrections locally and obtain fresh
@@ -208,6 +216,7 @@ All agents follow this sequence for compile, merge, and release work:
 | "A requirement changed mid-iteration" | `docs/sop/CHANGE-CONTROL.md` |
 | "How do I set up local dev?" | `docs/sop/LOCAL-DEV.md` |
 | "What's the testing strategy?" | `docs/sop/TESTING.md` |
+| "Add, change or retire a CI check" | `docs/sop/TESTING.md` → `docs/reference/ci-workspace-validation.md` → `scripts/validate_ci_checks.py` |
 | "Audit or upgrade external dependencies" | `docs/sop/DEPENDENCY-UPGRADE.md` |
 | "How do I commit my work?" | `docs/sop/GIT-WORKFLOW.md` |
 | "How do I compile or publish a release?" | `docs/sop/RELEASE.md` → `docs/sop/RELEASE-WORKFLOW.md` |
@@ -249,6 +258,9 @@ Before ending a session, verify:
    `bash scripts/validate_collaboration_claims.sh .`; run scale assessment when profile/branch/
    worktree assumptions change. For a long task, append validation, state, next item, and resume
    instructions.
+10. **CI changes**: Review affected commands, nested helpers and costs before refreshing inventory
+    signatures. Run project governance and `python3 -B scripts/test_ci_workflows.py`. Expired or
+    unregistered checks block validation. Never disable the check to clear the failure.
 
 ## Current Known Traps
 

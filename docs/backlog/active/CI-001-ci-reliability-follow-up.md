@@ -37,7 +37,9 @@ Record reviewed evidence and the disposition of unresolved work before closure.
 ## Workspace validation work items
 
 [Execution record](../../tasks/2027-01-01-ci-workspace-validation.md) for the Talos performance follow-up.
-Only W1–W6 enter In Progress under #1656 on merge to main.
+Only W1–W6 are in Review / Claimed under #1656. The
+[controlled comparison](../../reference/ci-workspace-validation.md#accepted-comparison)
+passed eight limits. Exact-head review and post-merge monitoring are pending.
 The remaining intake stays unassigned under the [collaboration SOP](../../sop/AGENT-COLLABORATION.md).
 Keep Windows Desktop scheduling, Action pinning, script extraction and plugin
 work independently tracked. No release, product or branch protection change.

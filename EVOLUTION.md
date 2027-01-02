@@ -5,6 +5,43 @@
 Record reusable lessons from failures, corrections, and unexpected successes. Check here before
 repeating known mistakes.
 
+## 2027-01-02 - Enforce CI policy through project governance
+
+- During CI-001 review the maintainer asked for the same checks in project governance.
+- Workflow tests checked the inventory, but the local governance commands could pass
+  with an expired or missing entry because they never invoked the validator.
+- Both commands now run the same inventory check. The workflow fixtures check the
+  wiring and failure cases. Exercise each entry point with an invalid inventory.
+- The rule lives in [AGENTS.md](AGENTS.md) and the [testing SOP](docs/sop/TESTING.md#standalone-checks-and-delivery-acceptance).
+
+## 2027-01-02 - Retain failures before workspace startup
+
+- [Run 53197004968](https://github.com/wjhuang88/talos/actions/runs/53197004968/job/164736226488)
+  failed at the isolated checkpoint. The uploaded artifact contained only the process sample.
+- The ordinary test log did not exist yet and the checkpoint log lived outside the upload paths.
+  Include that transcript in the same failure artifact.
+- A short PowerShell replay delivered a complete libtest result before its Cargo header.
+  Pair the streams by executable order and require a complete parent summary.
+  [Workflow fixtures](scripts/test_ci_workflows.py) check both stream orders and upload paths.
+
+## 2027-01-01 - Preserve Cargo diagnostics through redirected Windows output
+
+- Trigger: CI-001 pilot [53067687158](https://github.com/wjhuang88/talos/actions/runs/53067687158/job/164328489796).
+- Symptom: The SDK verifier raised UnicodeEncodeError before checking the Cargo status.
+- Root cause: Python decoded UTF-8 diagnostics and tried to print a Unicode arrow through a CP1252 pipe.
+- Fix: Set UTF-8 output on the verifier and test both successful and failed Cargo results.
+- Prevention: Exercise redirected output with a native diagnostic and a restricted encoding.
+- Promoted to rule/check: [Workflow tests](scripts/test_ci_workflows.py).
+
+## 2027-01-01 - Count executed CI jobs and parent tests once
+
+- Trigger: Comparing CI-001 workspace costs across attempts of run 52982266520.
+- Symptom: A partial retry reported the same native times under new job IDs. One Windows Tools execution printed 19 test summaries.
+- Root cause: Actions carries forward completed jobs. Uncaptured child processes print their own summaries, and Cargo's next stderr header can precede the prior stdout summary.
+- Fix: Identify reused jobs by name and both timestamps within a run. Pair the test banner with its binary and retain the final parent summary.
+- Prevention: Keep retries separate and test interleaved output before comparing runner time.
+- Promoted to rule/check: [CI quality tests](scripts/test_ci_quality.py).
+
 ## 2026-12-31 - Separate fixture coverage from required operations
 
 - Trigger: The I450 request specified full parity across desktop routes.
@@ -798,6 +835,10 @@ In I390, rmcp 3.15.0 advertised `2026-07-28` by default. Setting only the reques
 
 ## Lesson Index
 
+- [Enforce CI policy through project governance](#2027-01-02---enforce-ci-policy-through-project-governance) (CI-001).
+- [Retain failures before workspace startup](#2027-01-02---retain-failures-before-workspace-startup) (CI-001).
+- [Preserve Cargo diagnostics through redirected Windows output](#2027-01-01---preserve-cargo-diagnostics-through-redirected-windows-output) (CI-001).
+- [Count executed CI jobs and parent tests once](#2027-01-01---count-executed-ci-jobs-and-parent-tests-once) (CI-001).
 - [Separate fixture coverage from required operations](#2026-12-31---separate-fixture-coverage-from-required-operations) (I450).
 
 - [Test expiry across clock changes](#2026-12-31---test-expiry-across-clock-changes) (I449).

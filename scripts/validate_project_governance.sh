@@ -192,7 +192,7 @@ check_capability_file long_running_task docs/sop/LONG-RUNNING-TASK.md
 if [ "$(capability_value evolution_feedback)" = "conformant" ] && [ -f "$root/AGENTS.md" ] && ! grep -Fq "docs/sop/EVOLUTION-FEEDBACK.md" "$root/AGENTS.md"; then
   error "conformant evolution_feedback is not routed from AGENTS.md: docs/sop/EVOLUTION-FEEDBACK.md"
 fi
-check_capability_file testing_policy docs/sop/TESTING.md
+check_capability_file testing_policy docs/sop/TESTING.md docs/reference/ci-checks.tsv scripts/validate_ci_checks.py
 check_capability_file git_workflow docs/sop/GIT-WORKFLOW.md
 check_capability_file requirement_intake docs/sop/REQUIREMENT-INTAKE.md
 check_capability_file iteration_workflow docs/sop/START-ITERATION.md docs/sop/ITERATION-WORKFLOW.md
@@ -266,6 +266,10 @@ elif ! command -v python3 >/dev/null 2>&1; then
   error "ADR-008 SQLite consumer validation requires Python 3"
 elif ! python3 "$sqlite_validator" "$root" --self-test; then
   error "ADR-008 SQLite consumer validation failed"
+fi
+
+if ! python3 -B "$root/scripts/validate_ci_checks.py"; then
+  error "CI inventory validation failed"
 fi
 
 delivery_workflow_validator="$root/scripts/validate_delivery_workflow.py"

@@ -55,6 +55,8 @@ branch. Implementation then converges locally before the first stable stage cand
 - `cargo clippy --workspace -- -D warnings`
 - `cargo test --workspace`
 - {binary/runtime scenario proving the MVP deliverable}
+- For CI changes, identify the normal suite or document the missing assertion, isolation,
+  owner, cost and review trigger under the [CI policy](../sop/TESTING.md#standalone-checks-and-delivery-acceptance).
 
 ### Documentation To Update
 
@@ -76,6 +78,8 @@ branch. Implementation then converges locally before the first stable stage cand
 
 - {actual command}: {actual result}
 - Runtime evidence: {binary command/test and observed result}
+- For temporary CI checks, record expiry, exit decision and evidence under
+  [iteration closeout](../sop/ITERATION-WORKFLOW.md#completion).
 
 ## Completion Evidence
 

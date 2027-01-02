@@ -237,6 +237,17 @@ its own job results. For a carried classifier, check its matching execution and 
 PR source log within the same run. Missing proof, direct pushes and multi-merge pushes select full
 validation. Release can reuse only full PR evidence.
 
+To verify the merged tree or repopulate CI caches after a profile or
+lockfile change, use `gh workflow run ci.yml --ref main` with authorization
+for a full run. Manual validation always selects the full push job set and
+full checkpoint. It runs actionlint without a diff when the event lacks a
+base. It uses the same prerequisites and a separate concurrency
+group, so it cannot cancel a push. A successful job on main can save the
+same workspace, Desktop or registry-only cache as on a push. Check actual
+hits in subsequent job logs. The PR-only Computer and Kit matrices stay
+on their existing routes. Manual results cannot authorize evidence reuse
+on a push or release. Report these runs separately from automatic traffic.
+
 Every other PR path or change type uses full validation. This includes Rust and Cargo files,
 scripts (including site installers and JavaScript), stylesheets, schemas, fixtures, generated or binary assets, mixed code/document changes,
 renames, copies, deletions, type changes, and any missing or malformed comparison input. The
@@ -252,6 +263,54 @@ python3 scripts/test_governance_documents.py
 python3 scripts/test_actions_maintenance.py
 python3 scripts/test_release_artifacts.py
 ```
+
+### Workspace build settings
+
+For native reproduction use the pinned toolchain in a fresh shell.
+Copy the affected workspace job's environment and command from
+[CI](../../.github/workflows/ci.yml). In both jobs
+`CARGO_INCREMENTAL`, `CARGO_PROFILE_DEV_DEBUG` and
+`CARGO_PROFILE_TEST_DEBUG` are zero. Keep the original feature graph,
+debug assertions, overflow checks, fixture and deadlines.
+
+- On Apple Silicon install the pinned `llvm-tools` component. Set
+  `linker="$(rustc --print sysroot)/lib/rustlib/aarch64-apple-darwin/bin/gcc-ld/ld64.lld"`,
+  verify `"$linker" --version`, then
+  `export CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS="-C link-arg=-fuse-ld=lld -C link-arg=--ld-path=$linker"`.
+  Apple Clang still handles the SDK and deployment target. The matching
+  library is required by [Rust 1.99.0](../reference/ci-workspace-validation.md#macos-linker-trial).
+- In native MSVC PowerShell set
+  `$env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER = 'rust-lld.exe'` and
+  `$env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS = '-C link-arg=/DEBUG:NONE'`.
+  Omit the second setting when diagnosing a failure that needs PDBs.
+  Set `$env:TALOS_WINDOWS_CARGO_CONFIG = 'profile.dev.package.curve25519-dalek.opt-level=2'`.
+  Pass `--config $env:TALOS_WINDOWS_CARGO_CONFIG` before Cargo's `--` on
+  the prebuild, checkpoint, ordinary tests and default CLI smoke only.
+  Keep the cache input in sync with [the dependency setting](../reference/ci-workspace-validation.md#windows-dependency-profile-trial).
+
+Close that shell before local preflight or release. For rollback restore
+the affected environment, setup, commands, fixtures and inventory together
+in a reviewed change. Recheck native coverage with a fresh cache key.
+
+### Standalone checks and delivery acceptance
+
+Put ordinary regressions in the existing suite. A separate invocation in
+mainline CI needs a specific assertion the suite cannot prove, such as
+an isolated feature graph, real process, platform or timeout boundary.
+Check the exact test identities, outcomes and required output. A successful
+empty filter, a skipped job or a missing transcript cannot replace evidence.
+
+Register each exception in the [CI inventory](../reference/ci-checks.tsv)
+using the [review procedure](../reference/ci-workspace-validation.md#reviewing-a-standalone-check).
+Include nested calls, owner, isolation reason, measured cost and review
+trigger. Temporary checks need an expiry and a disposition at iteration
+closeout. Updating a signature requires checking both the assertions and
+the cost of the affected calls. Both project governance entry points run
+`scripts/validate_ci_checks.py`. This covers local preflight, full and
+reduced CI and the Windows governance check. An unregistered, changed
+or expired check fails validation. Run `python3 -B scripts/validate_ci_checks.py`
+for a focused check, then run project governance and the workflow fixtures
+before submitting. Keep failed prerequisites blocking downstream jobs.
 
 ### Maintenance and publication checks
 

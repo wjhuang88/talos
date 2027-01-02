@@ -5,10 +5,11 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 permissions:
   contents: read
@@ -48,7 +49,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -euo pipefail
-          if git diff --quiet "$BASE...HEAD" -- .github/workflows; then exit 0; fi
+          if [[ -n "$BASE" ]] && git diff --quiet "$BASE...HEAD" -- .github/workflows; then exit 0; fi
           archive="$RUNNER_TEMP/actionlint.tar.gz"
           curl --fail --silent --show-error --location --proto '=https' --max-time 45 --retry 2 \
             https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o "$archive"
@@ -84,7 +85,12 @@ jobs:
           PUSH_BEFORE_SHA: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          if [[ "$EVENT_NAME" == push ]]; then
+          if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
+            echo "full_validation=true" >> "$GITHUB_OUTPUT"
+            echo "checkpoint_fixture=full" >> "$GITHUB_OUTPUT"
+            echo "reason=manual full validation" >> "$GITHUB_OUTPUT"
+            exit 0
+          elif [[ "$EVENT_NAME" == push ]]; then
             if proof=$(timeout 120s python3 scripts/verified_pr_ci.py "$GITHUB_SHA" --before "$PUSH_BEFORE_SHA"); then
               echo "full_validation=false" >> "$GITHUB_OUTPUT"
               echo "reason=verified PR CI $proof" >> "$GITHUB_OUTPUT"
@@ -110,6 +116,12 @@ jobs:
     needs: [governance, classify-changes]
     runs-on: ${{ needs.classify-changes.outputs.full_validation == 'false' && 'ubuntu-latest' || 'macos-15' }}
     timeout-minutes: 75
+
+    # Match Windows for CI-only dev and test builds. Retain debug assertions.
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
 
     steps:
       - uses: actions/checkout@v4
@@ -147,11 +159,23 @@ jobs:
         if: needs.classify-changes.outputs.full_validation != 'false'
         with:
           toolchain: 1.99.0
+          # Rust 1.99.0 on Apple Silicon needs libLLVM beside the target libraries (rust-lang/rust#163947).
+          components: llvm-tools
+
+      - name: Configure macOS workspace linker
+        if: needs.classify-changes.outputs.full_validation != 'false'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Keep Clang's SDK and deployment target handling. Select Rust's bundled Mach-O linker.
+          linker="$(rustc --print sysroot)/lib/rustlib/aarch64-apple-darwin/bin/gcc-ld/ld64.lld"
+          "$linker" --version
+          echo "CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS=-C link-arg=-fuse-ld=lld -C link-arg=--ld-path=$linker" >> "$GITHUB_ENV"
 
       - uses: Swatinem/rust-cache@v2
         if: needs.classify-changes.outputs.full_validation != 'false'
         with:
-          save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
 
       - name: Release preflight
         if: needs.classify-changes.outputs.full_validation != 'false'
@@ -167,11 +191,8 @@ jobs:
           set -euo pipefail
           cargo check --locked -p talos-runtime --features local-storage
           cargo clippy --locked -p talos-runtime --features local-storage --all-targets -- -D warnings
-          cargo test --locked -p talos-runtime --features local-storage --lib --test vector_source
-
-      - name: I334 named SDK final integration acceptance
-        if: needs.classify-changes.outputs.full_validation != 'false'
-        run: python3 scripts/validate_i334_sdk_acceptance.py
+          cargo test --locked -p talos-runtime --features local-storage --lib --test vector_source --color never 2>&1 | tee "$RUNNER_TEMP/local-storage.log"
+          python3 -B scripts/validate_native_contracts.py --macos "$RUNNER_TEMP/workspace.log" "$RUNNER_TEMP/local-storage.log"
 
       - name: Pending-store permission-denial regression
         if: needs.classify-changes.outputs.full_validation != 'false'
@@ -179,9 +200,10 @@ jobs:
         run: |
           set -euo pipefail
           result_log="$(mktemp)"
-          cargo test --locked -p talos-session --lib \
+          cargo test --locked --workspace --lib --color never \
             pending_submission::tests::recovery_preserves_filesystem_permission_errors \
             -- --exact --nocapture 2>&1 | tee "${result_log}"
+          grep -Fx 'test pending_submission::tests::recovery_preserves_filesystem_permission_errors ... ok' "${result_log}"
           grep -F 'test result: ok. 1 passed; 0 failed; 0 ignored' "${result_log}"
           grep -F 'pending-journal permission fixture filesystem_error=PermissionDenied' "${result_log}"
 
@@ -416,7 +438,7 @@ jobs:
           toolchain: 1.99.0
       - uses: Swatinem/rust-cache@v2
         with:
-          save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
           # Only cache registry inputs. Install fresh release assets in a temporary profile.
           cache-targets: false
           key: registry-only
@@ -440,7 +462,7 @@ jobs:
           toolchain: 1.99.0
       - uses: Swatinem/rust-cache@v2
         with:
-          save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
       - name: Desktop explicit feature validation
         timeout-minutes: 20
         shell: bash
@@ -524,6 +546,12 @@ jobs:
       CARGO_PROFILE_DEV_DEBUG: "0"
       CARGO_PROFILE_TEST_DEBUG: "0"
       CARGO_INCREMENTAL: "0"
+      # Use the pinned compiler's MSVC-compatible linker only in this job.
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld.exe
+      # rustc still requests PDBs at debug=0. They are not used by workspace CI.
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: "-C link-arg=/DEBUG:NONE"
+      # Use the same signature dependency for workspace tests and the default CLI.
+      TALOS_WINDOWS_CARGO_CONFIG: "profile.dev.package.curve25519-dalek.opt-level=2"
 
     steps:
       - uses: actions/checkout@v4
@@ -537,7 +565,8 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+          env-vars: TALOS_WINDOWS_CARGO_CONFIG
 
       - name: Record native Git transport executables
         shell: pwsh
@@ -645,10 +674,6 @@ jobs:
           }
           cargo test -p talos-tools --features git --locked --test windows_git_preparation_gate
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test -p talos-runtime --features shared-composition --locked --test i300_native_pull
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test -p talos-mcp --locked --test git_pull_prepared
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           foreach ($test in $tests) {
             if ($listed -notcontains "${test}: test") {
               throw "Required Windows Git regression is missing: $test"
@@ -685,18 +710,12 @@ jobs:
           cargo test -p talos-tools --features shell --locked --test windows_powershell_acceptance -- --exact --nocapture $integration
           exit $LASTEXITCODE
 
-      # Keep cold compilation outside the workspace execution watchdog. The
-      # full checkpoint uses its package feature set, which can produce a
-      # different agent binary from the workspace-unified test build.
+      # Keep compilation outside the execution watchdog. Select the same
+      # workspace graph for the isolated checkpoint and the ordinary suite.
       - name: Build Windows workspace test binaries
         timeout-minutes: 20
         shell: pwsh
-        run: |
-          if ($env:TALOS_TEST_CHECKPOINT_FIXTURE -eq 'full') {
-            cargo test --locked -p talos-agent --lib --no-run
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
-          cargo test --workspace --locked --no-run
+        run: cargo test --workspace --locked --features talos-runtime/shared-composition --config $env:TALOS_WINDOWS_CARGO_CONFIG --no-run
 
       - name: Test workspace
         id: workspace
@@ -797,14 +816,16 @@ jobs:
             $checkpoint = 'session::tests::registered_model_checkpoint_discovers_admits_and_applies_through_actor'
             $filters = @()
             if ($env:TALOS_TEST_CHECKPOINT_FIXTURE -eq 'full') {
-              $listed = @(cargo test --locked -p talos-agent --lib -- --list)
-              if ($LASTEXITCODE -ne 0 -or "${checkpoint}: test" -notin $listed) { throw "Missing checkpoint regression" }
-              cargo test --locked -p talos-agent --lib $checkpoint -- --exact --nocapture
+              $log = Join-Path $PWD 'windows-agent-checkpoint-validation.log'
+              cargo test --workspace --locked --features talos-runtime/shared-composition --config $env:TALOS_WINDOWS_CARGO_CONFIG --lib --color never -- --exact $checkpoint --nocapture 2>&1 |
+                Tee-Object -FilePath $log
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+              python -B scripts/validate_native_contracts.py --checkpoint $log
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
               $filters = @('--skip', $checkpoint)
             }
             "started=true" >> $env:GITHUB_OUTPUT
-            cargo test --workspace --locked -- --nocapture @filters 2>&1 | Tee-Object -FilePath windows-workspace-tests.log
+            cargo test --workspace --locked --features talos-runtime/shared-composition --config $env:TALOS_WINDOWS_CARGO_CONFIG --color never -- --nocapture @filters 2>&1 | Tee-Object -FilePath windows-workspace-tests.log
             $testExit = $LASTEXITCODE
           } finally {
             Stop-Job -Job $observer -ErrorAction SilentlyContinue
@@ -824,8 +845,8 @@ jobs:
             exit 1
           }
 
-      - name: I334 named SDK final integration acceptance
-        run: python scripts/validate_i334_sdk_acceptance.py
+      - name: Native Git coverage and isolated SDK contracts
+        run: python -B scripts/validate_native_contracts.py --windows windows-workspace-tests.log
 
       - name: Diagnose concurrent SQLite WAL path spelling
         # Run after workspace tests even when they failed; retain both outcomes.
@@ -853,6 +874,7 @@ jobs:
         with:
           name: windows-workspace-test-failure-${{ github.event.pull_request.head.sha || github.sha }}
           path: |
+            windows-agent-checkpoint-validation.log
             windows-workspace-failures.log
             windows-workspace-tests.log
             windows-workspace-processes.jsonl
@@ -872,7 +894,7 @@ jobs:
         run: ./scripts/test_dependency_windows.ps1 -Workspace
 
       - name: Rebuilt CLI mock smoke
-        run: cargo run -p talos-cli --locked -- --mock --print --no-init --no-context "windows shell portability smoke"
+        run: cargo run -p talos-cli --locked --config $env:TALOS_WINDOWS_CARGO_CONFIG -- --mock --print --no-init --no-context "windows shell portability smoke"
 
   windows-desktop:
     name: Windows Desktop explicit feature
@@ -896,7 +918,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
           key: windows-desktop
 
       - name: Desktop explicit feature validation
@@ -932,7 +954,7 @@ jobs:
           toolchain: 1.99.0
       - uses: Swatinem/rust-cache@v2
         with:
-          save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
       - name: Native display and font development dependencies
         run: |
           sudo apt-get update
@@ -948,8 +970,8 @@ jobs:
           cargo test --locked -p talos-session --lib runtime_lease:: -- --format pretty --color never |
             tee "$RUNNER_TEMP/session-lease.log"
           grep -Eq '^test .*runtime_lease::.* \.\.\. ok$' "$RUNNER_TEMP/session-lease.log"
-      - name: I334 named SDK final integration acceptance
-        run: python3 scripts/validate_i334_sdk_acceptance.py
+      - name: SDK and storage contracts
+        run: python3 -B scripts/validate_native_contracts.py
 
       - name: Desktop explicit feature validation
         shell: bash

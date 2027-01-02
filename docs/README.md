@@ -29,7 +29,7 @@
 | `CHANGE-CONTROL.md` | When requirements change mid-iteration |
 | `LOCAL-DEV.md` | Setting up local development environment |
 | `NEW-FEATURE.md` | Implementing a new feature during an iteration |
-| `TESTING.md` | Writing and running tests |
+| [TESTING.md](sop/TESTING.md) | Writing and running tests, [reviewing standalone CI checks](reference/ci-workspace-validation.md#reviewing-a-standalone-check) and maintaining the [CI inventory](reference/ci-checks.tsv) |
 | `DEPENDENCY-UPGRADE.md` | Audit dependency drift, plan latest-stable upgrades, validate and advance the accepted baseline |
 | `GIT-WORKFLOW.md` | Committing, branching, and PR workflow |
 | `LONG-RUNNING-TASK.md` | Planning and executing unattended or multi-phase work with one confirmation and durable checkpoints |

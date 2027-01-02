@@ -132,6 +132,16 @@ Record any residual work or follow-up items.
 
 ## Completion
 
+Before closure, reconcile temporary CI checks with the
+[standalone check policy](TESTING.md#standalone-checks-and-delivery-acceptance).
+For each entry record the owner, cost and final disposition with evidence.
+Fold a regression into its normal suite, remove a delivery-only check once
+its evidence is archived, or justify permanent isolation with an independent
+contract. A remaining temporary exception needs a reviewed owner, future
+expiry and exit condition. Keep the iteration in Review if disposition is
+missing. Run project governance and `python3 -B scripts/test_ci_workflows.py`
+after reconciliation.
+
 When all stories are done:
 
 1. Run full verification: `cargo test --workspace && cargo clippy --workspace`

@@ -48,7 +48,11 @@ python3 ./scripts/audit_provider008c_azure.py
 cargo fmt --all -- --check
 cargo check --locked --workspace
 cargo clippy --locked --workspace -- -D warnings
-cargo test --locked --workspace
+if [[ "$reuse_governance" == true ]]; then
+  cargo test --locked --workspace --color never 2>&1 | tee "$RUNNER_TEMP/workspace.log"
+else
+  cargo test --locked --workspace
+fi
 python3 ./scripts/validate_runtime_sdk_fixture.py
 cargo run --locked --manifest-path tests/fixtures/sqlite-api-external/Cargo.toml \
   --target-dir "${CARGO_TARGET_DIR:-target}"
